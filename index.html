@@ -24,11 +24,20 @@
       justify-content: space-between; align-items: center; gap: 10px;
     }
     header h1 { margin: 0; font-size: 1.15rem; color: var(--accent); }
+    .header-right {
+      display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    }
     .badge {
-      padding: 5px 12px; border-radius: 20px; font-size: 0.85rem;
+      padding: 6px 12px; border-radius: 20px; font-size: 0.85rem;
       background: #1e293b; border: 1px solid #334155;
     }
     .badge.connected { border-color: #22c55e; color: #4ade80; }
+    .connect-gp-btn {
+      background: #16a34a; border: 1px solid #15803d; color: #fff;
+      padding: 7px 14px; border-radius: 8px; cursor: pointer;
+      font-size: 0.9rem; font-weight: bold;
+    }
+    .connect-gp-btn:hover { background: #15803d; }
     .controls-bar {
       display: flex; flex-wrap: wrap; gap: 10px; padding: 12px 20px;
       background: var(--panel); border-bottom: 1px solid var(--border);
@@ -79,8 +88,11 @@
 <body>
 
 <header>
+  <div class="header-right">
+    <button id="connectGpBtn" class="connect-gp-btn" onclick="pairGamepad()">🎮 ربط الجويستك</button>
+    <div id="gpStatus" class="badge">الجويستك غير متصل</div>
+  </div>
   <h1>🚁 Drone-AERH | محاكي المسح الذكي لتلف الطرق في العراق</h1>
-  <div id="gpStatus" class="badge">🎮 PS4 Controller: اضغط أي زر في اليد لتفعيلها (أو استخدم الأسهم + Space)</div>
 </header>
 
 <div class="controls-bar">
@@ -155,7 +167,6 @@ let detectedLog = [];
 let lastBtnX = false;
 let keys = {};
 
-// إعداد الخريطة
 const map = L.map('map').setView([drone.lat, drone.lon], 16);
 L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
   attribution: '&copy; OpenStreetMap'
@@ -169,7 +180,46 @@ let droneMarker = L.marker([drone.lat, drone.lon], { icon: droneIcon }).addTo(ma
 let pathLine = L.polyline([[drone.lat, drone.lon]], { color: '#38bdf8', weight: 3 }).addTo(map);
 let damageLayer = L.layerGroup().addTo(map);
 
-// توليد عيوب طريق عشوائية على الأسفلت العراقي
+function getConnectedGamepad() {
+  const gps = navigator.getGamepads ? navigator.getGamepads() : [];
+  for (let i = 0; i < gps.length; i++) {
+    if (gps[i] && gps[i].connected) return gps[i];
+  }
+  return null;
+}
+
+function pairGamepad() {
+  const gp = getConnectedGamepad();
+  const st = document.getElementById("gpStatus");
+  const btn = document.getElementById("connectGpBtn");
+
+  if (gp) {
+    st.innerText = "✅ متصل: " + gp.id.slice(0, 34);
+    st.classList.add("connected");
+    btn.innerText = "✅ الجويستك متصل";
+  } else {
+    st.classList.remove("connected");
+    st.innerText = "⚠️ شغّل الجويستك واربِطه بالبلوتوث/USB ثم اضغط أي زر فيه وأعد الضغط";
+    btn.innerText = "🎮 ربط الجويستك";
+  }
+}
+
+window.addEventListener("gamepadconnected", (e) => {
+  const st = document.getElementById("gpStatus");
+  const btn = document.getElementById("connectGpBtn");
+  st.innerText = "✅ متصل: " + e.gamepad.id.slice(0, 34);
+  st.classList.add("connected");
+  btn.innerText = "✅ الجويستك متصل";
+});
+
+window.addEventListener("gamepaddisconnected", () => {
+  const st = document.getElementById("gpStatus");
+  const btn = document.getElementById("connectGpBtn");
+  st.classList.remove("connected");
+  st.innerText = "الجويستك غير متصل";
+  btn.innerText = "🎮 ربط الجويستك";
+});
+
 function spawnDefects() {
   defects = [];
   const types = ["Pothole", "Crack", "Surface damage"];
@@ -224,7 +274,6 @@ function resetSim() {
 function readControls() {
   let mx = 0, my = 0, altDelta = 0, triggerX = false;
 
-  // كيبورد
   if (keys["ArrowLeft"] || keys["KeyA"]) mx -= 1;
   if (keys["ArrowRight"] || keys["KeyD"]) mx += 1;
   if (keys["ArrowUp"] || keys["KeyW"]) my -= 1;
@@ -232,15 +281,13 @@ function readControls() {
   if (keys["KeyQ"]) altDelta -= 0.2;
   if (keys["KeyE"]) altDelta += 0.2;
 
-  // يد تحكم PS4 (Gamepad API)
-  const gps = navigator.getGamepads ? navigator.getGamepads() : [];
-  let gp = null;
-  for (let i = 0; i < gps.length; i++) { if (gps[i]) { gp = gps[i]; break; } }
-
+  const gp = getConnectedGamepad();
   if (gp) {
     const st = document.getElementById("gpStatus");
-    st.innerText = "🎮 متصل: " + gp.id.slice(0, 34);
+    const btn = document.getElementById("connectGpBtn");
+    st.innerText = "✅ متصل: " + gp.id.slice(0, 34);
     st.classList.add("connected");
+    btn.innerText = "✅ الجويستك متصل";
 
     const lx = Math.abs(gp.axes[0]) > 0.15 ? gp.axes[0] : 0;
     const ly = Math.abs(gp.axes[1]) > 0.15 ? gp.axes[1] : 0;
@@ -321,7 +368,6 @@ function exportCSV() {
   a.click();
 }
 
-// حلقة الرسم والمحاكاة
 const canvas = document.getElementById("droneCam");
 const ctx = canvas.getContext("2d");
 let roadScroll = 0;
@@ -348,15 +394,12 @@ function loop() {
   document.getElementById("telemetry").innerText = `Alt: ${drone.alt.toFixed(1)}m | Speed: ${(forwardSpeed * 12).toFixed(0)} km/h`;
   document.getElementById("coords").innerText = `${drone.lat.toFixed(5)}, ${drone.lon.toFixed(5)}`;
 
-  // رسم مشهد الطريق العراقي
-  ctx.fillStyle = "#44403c"; // أكتاف الطريق الترابية
+  ctx.fillStyle = "#44403c";
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-  // الإسفلت
   ctx.fillStyle = "#262626";
   ctx.fillRect(100, 0, 520, canvas.height);
 
-  // خطوط الطريق
   ctx.strokeStyle = "#facc15";
   ctx.lineWidth = 4;
   ctx.beginPath(); ctx.moveTo(110, 0); ctx.lineTo(110, canvas.height); ctx.stroke();
@@ -368,7 +411,6 @@ function loop() {
   ctx.beginPath(); ctx.moveTo(360, 0); ctx.lineTo(360, canvas.height); ctx.stroke();
   ctx.setLineDash([]);
 
-  // تحريك ورسم العيوب + إطار كشف AI
   defects.forEach(d => {
     d.y += forwardSpeed;
     if (d.y > canvas.height + 60) {
@@ -376,7 +418,6 @@ function loop() {
       d.scanned = false;
     }
 
-    // شكل العيب على الأسفلت
     if (d.type === "Pothole") {
       ctx.fillStyle = "#111827";
       ctx.beginPath();
@@ -396,7 +437,6 @@ function loop() {
       ctx.fillRect(d.x, d.y, d.w, d.h);
     }
 
-    // مربع AI Detection
     const boxColor = d.severity === "High" ? "#ef4444" : (d.severity === "Medium" ? "#f97316" : "#eab308");
     ctx.strokeStyle = boxColor;
     ctx.lineWidth = 2;
@@ -405,7 +445,6 @@ function loop() {
     ctx.font = "bold 12px sans-serif";
     ctx.fillText(`${d.type} [${d.severity}]`, d.x - 4, d.y - 8);
 
-    // الكشف التلقائي عند مرور مجال الرؤية
     const inView = Math.abs((d.x + d.w/2) - drone.x) < 95 && Math.abs((d.y + d.h/2) - drone.y) < 85;
     if (autoScan && inView && d.y > 0 && d.y < canvas.height) {
       registerDefect(d);
@@ -414,7 +453,6 @@ function loop() {
 
   if (triggerX) scanNow();
 
-  // إطار تركيز كاميرا الدرون (HUD Crosshair)
   ctx.strokeStyle = "#38bdf8";
   ctx.lineWidth = 2;
   ctx.strokeRect(drone.x - 90, drone.y - 75, 180, 150);
