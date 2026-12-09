@@ -12,15 +12,12 @@
       --border: rgba(56, 189, 248, 0.35);
       --accent: #38bdf8;
       --gold: #f59e0b;
-      --green: #22c55e;
-      --red: #ef4444;
       --text: #f8fafc;
     }
     * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, sans-serif; user-select: none; }
     body, html { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: var(--bg); color: var(--text); }
     #sceneContainer { position: fixed; inset: 0; z-index: 1; }
 
-    /* الشريط العلوي */
     .top-bar {
       position: fixed; top: 10px; left: 12px; right: 12px; z-index: 10;
       display: flex; justify-content: space-between; align-items: center; gap: 10px;
@@ -44,7 +41,6 @@
     .status-pill { font-size: 0.82rem; color: #cbd5e1; }
     .status-pill.ok { color: #4ade80; }
 
-    /* لوحة السرعة والارتفاع (Telemetry HUD) */
     .telemetry-panel {
       position: fixed; top: 68px; right: 12px; z-index: 10;
       width: 245px; display: flex; flex-direction: column; gap: 8px;
@@ -57,7 +53,6 @@
     .hud-val { font-size: 1.35rem; font-weight: bold; color: var(--accent); }
     .hud-lbl { font-size: 0.74rem; color: #94a3b8; }
 
-    /* لوحة أجزاء الدرون عند الضغط */
     .parts-panel {
       position: fixed; bottom: 14px; right: 12px; z-index: 10;
       width: 280px;
@@ -70,7 +65,6 @@
     .chip.active { background: #0284c7; border-color: #38bdf8; }
     .part-desc { font-size: 0.82rem; line-height: 1.45; color: #e2e8f0; background: rgba(2,6,23,0.65); padding: 8px; border-radius: 8px; }
 
-    /* شاشة كاميرا الدرون المصغرة (FPV Road Cam) */
     .fpv-panel {
       position: fixed; top: 68px; left: 12px; z-index: 10;
       width: 295px; padding: 8px;
@@ -88,7 +82,6 @@
       color: #cbd5e1; background: rgba(2,6,23,0.7); padding: 6px; border-radius: 6px;
     }
 
-    /* أزرار تحكم لمس للتابلت */
     .touch-controls {
       position: fixed; bottom: 14px; left: 12px; z-index: 10;
       display: flex; gap: 10px; align-items: center;
@@ -102,7 +95,6 @@
 
 <div id="sceneContainer"></div>
 
-<!-- الشريط العلوي -->
 <div class="top-bar">
   <div class="top-group glass">
     <button id="gpBtn" class="btn-gp" onclick="connectGamepad()">🎮 ربط الجويستك</button>
@@ -115,7 +107,6 @@
   </div>
 </div>
 
-<!-- لوحة السرعة والارتفاع -->
 <div class="telemetry-panel glass">
   <div style="font-weight:bold; font-size:0.88rem; color:#38bdf8;">📊 بيانات الطيران (Telemetry)</div>
   <div class="hud-grid">
@@ -138,7 +129,6 @@
   </div>
 </div>
 
-<!-- شاشة كاميرا الدرون فوق الشارع العراقي -->
 <div class="fpv-panel glass">
   <div class="fpv-title">
     <span>📷 كاميرا الدرون (مسح الشارع)</span>
@@ -148,7 +138,6 @@
   <div class="detect-feed" id="detectLog">جاهز للمسح... أقلع بالدرون وتحرك فوق الشارع لرصد الحفر والتشققات.</div>
 </div>
 
-<!-- لوحة أجزاء الدرون عند الضغط عليها -->
 <div class="parts-panel glass">
   <div style="font-weight:bold; font-size:0.88rem; color:#f59e0b;">🔧 أجزاء الدرون (اضغط على المجسم أو اختر):</div>
   <div class="parts-chips">
@@ -164,7 +153,6 @@
   </div>
 </div>
 
-<!-- أزرار تحكم سريعة للتابلت -->
 <div class="touch-controls glass">
   <div class="dpad">
     <div></div><button onpointerdown="touchMove.z=-1" onpointerup="touchMove.z=0">⬆️</button><div></div>
@@ -195,100 +183,190 @@ function selectPart(key) {
   document.querySelectorAll(".chip")[mapIdx[key]]?.classList.add("active");
 }
 
+// توليد خامات (Textures) برمجية واقعية للإسفلت والتربة والخشونة
+function createAsphaltTexture() {
+  const c = document.createElement("canvas");
+  c.width = 512; c.height = 512;
+  const ctx = c.getContext("2d");
+  ctx.fillStyle = "#2b2826";
+  ctx.fillRect(0, 0, 512, 512);
+
+  // حبيبات الإسفلت وتآكل السطح والغبار
+  for (let i = 0; i < 18000; i++) {
+    const x = Math.random() * 512;
+    const y = Math.random() * 512;
+    const shade = 28 + Math.floor(Math.random() * 42);
+    ctx.fillStyle = `rgb(${shade + 5}, ${shade + 2}, ${shade})`;
+    ctx.fillRect(x, y, 2, 2);
+  }
+
+  // بقع غبار خفيفة وتلف سطحي على الإسفلت
+  for (let i = 0; i < 45; i++) {
+    const x = Math.random() * 512;
+    const y = Math.random() * 512;
+    const r = 12 + Math.random() * 28;
+    const grad = ctx.createRadialGradient(x, y, 2, x, y, r);
+    grad.addColorStop(0, "rgba(180, 150, 110, 0.16)");
+    grad.addColorStop(1, "rgba(180, 150, 110, 0)");
+    ctx.fillStyle = grad;
+    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(2, 90);
+  return tex;
+}
+
+function createSandTexture() {
+  const c = document.createElement("canvas");
+  c.width = 512; c.height = 512;
+  const ctx = c.getContext("2d");
+  ctx.fillStyle = "#b8996e";
+  ctx.fillRect(0, 0, 512, 512);
+
+  for (let i = 0; i < 14000; i++) {
+    const x = Math.random() * 512;
+    const y = Math.random() * 512;
+    const v = 155 + Math.floor(Math.random() * 45);
+    ctx.fillStyle = `rgb(${v + 12}, ${v - 4}, ${v - 35})`;
+    ctx.fillRect(x, y, 2, 2);
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(45, 90);
+  return tex;
+}
+
+const asphaltTex = createAsphaltTexture();
+const sandTex = createSandTexture();
+
 // إعداد مشهد Three.js ثلاثي الأبعاد
 const container = document.getElementById("sceneContainer");
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0xd9a773); // سماء بغدادية دافئة مغبرة قليلاً
-scene.fog = new THREE.FogExp2(0xd9a773, 0.008);
+scene.background = new THREE.Color(0xcfa374);
+scene.fog = new THREE.FogExp2(0xcfa374, 0.0075);
 
 const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 400);
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 container.appendChild(renderer.domElement);
 
-// إضاءة الشمس
-const hemiLight = new THREE.HemisphereLight(0xfff3e0, 0x57534e, 0.95);
+const hemiLight = new THREE.HemisphereLight(0xfff7ed, 0x78716c, 0.9);
 scene.add(hemiLight);
 
-const dirLight = new THREE.DirectionalLight(0xfffbeb, 1.1);
-dirLight.position.set(25, 45, 20);
+const dirLight = new THREE.DirectionalLight(0xfffbeb, 1.25);
+dirLight.position.set(28, 48, 22);
 dirLight.castShadow = true;
+dirLight.shadow.mapSize.width = 1024;
+dirLight.shadow.mapSize.height = 1024;
 scene.add(dirLight);
 
-// بناء الشارع العراقي 3D
 const roadGroup = new THREE.Group();
 scene.add(roadGroup);
 
-// الأرض الترابية المحيطة
-const groundGeo = new THREE.PlaneGeometry(300, 600);
-const groundMat = new THREE.MeshStandardMaterial({ color: 0xb4966e, roughness: 0.95 });
-const ground = new THREE.Mesh(groundGeo, groundMat);
+// التربة الرملية المحيطة
+const ground = new THREE.Mesh(
+  new THREE.PlaneGeometry(340, 600),
+  new THREE.MeshStandardMaterial({ map: sandTex, roughness: 0.96, metalness: 0.02 })
+);
 ground.rotation.x = -Math.PI / 2;
 ground.receiveShadow = true;
 roadGroup.add(ground);
 
-// الشارع الإسفلتي
-const asphaltGeo = new THREE.PlaneGeometry(14, 600);
-const asphaltMat = new THREE.MeshStandardMaterial({ color: 0x292524, roughness: 0.85 });
-const asphalt = new THREE.Mesh(asphaltGeo, asphaltMat);
+// الشارع الإسفلتي بخامة واقعية
+const asphalt = new THREE.Mesh(
+  new THREE.PlaneGeometry(14, 600),
+  new THREE.MeshStandardMaterial({ map: asphaltTex, roughness: 0.88, metalness: 0.06 })
+);
 asphalt.rotation.x = -Math.PI / 2;
 asphalt.position.y = 0.02;
 asphalt.receiveShadow = true;
 roadGroup.add(asphalt);
 
-// أرصفة عراقية (أصفر وأسود) + أعمدة إنارة + أشجار نخيل
-const curbGeo = new THREE.BoxGeometry(0.6, 0.25, 3);
-const yellowMat = new THREE.MeshStandardMaterial({ color: 0xfacc15 });
-const blackMat = new THREE.MeshStandardMaterial({ color: 0x18181b });
+// أرصفة عراقية صفراء وسوداء + أعمدة إنارة + نخيل + مباني جانبية
+const curbGeo = new THREE.BoxGeometry(0.65, 0.25, 3);
+const yellowMat = new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.7 });
+const blackMat = new THREE.MeshStandardMaterial({ color: 0x1c1917, roughness: 0.8 });
 
 for (let z = -280; z < 280; z += 3) {
   const isYellow = Math.floor((z + 300) / 3) % 2 === 0;
   const mat = isYellow ? yellowMat : blackMat;
 
   const leftCurb = new THREE.Mesh(curbGeo, mat);
-  leftCurb.position.set(-7.3, 0.12, z);
+  leftCurb.position.set(-7.3, 0.125, z);
+  leftCurb.receiveShadow = true;
   roadGroup.add(leftCurb);
 
   const rightCurb = new THREE.Mesh(curbGeo, mat);
-  rightCurb.position.set(7.3, 0.12, z);
+  rightCurb.position.set(7.3, 0.125, z);
+  rightCurb.receiveShadow = true;
   roadGroup.add(rightCurb);
 
-  // خط أبيض متقطع وسط الشارع
   if (isYellow) {
-    const dash = new THREE.Mesh(new THREE.PlaneGeometry(0.25, 1.6), new THREE.MeshBasicMaterial({ color: 0xf8fafc }));
+    const dash = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.26, 1.7),
+      new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.75 })
+    );
     dash.rotation.x = -Math.PI / 2;
-    dash.position.set(0, 0.04, z);
+    dash.position.set(0, 0.035, z);
     roadGroup.add(dash);
   }
 }
 
-// أعمدة إنارة ونخيل ومباني بسيطة على الجانبين
+function createPalmTree(x, z) {
+  const palm = new THREE.Group();
+  const trunkMat = new THREE.MeshStandardMaterial({ color: 0x6b4423, roughness: 0.92 });
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.28, 6.2, 8), trunkMat);
+  trunk.position.y = 3.1;
+  trunk.castShadow = true;
+  palm.add(trunk);
+
+  const frondMat = new THREE.MeshStandardMaterial({ color: 0x2f6b2f, roughness: 0.75, side: THREE.DoubleSide });
+  for (let i = 0; i < 8; i++) {
+    const angle = (i / 8) * Math.PI * 2;
+    const frond = new THREE.Mesh(new THREE.ConeGeometry(0.45, 2.4, 4), frondMat);
+    frond.position.set(Math.cos(angle) * 0.9, 6.1, Math.sin(angle) * 0.9);
+    frond.rotation.z = -Math.cos(angle) * 1.1;
+    frond.rotation.x = Math.sin(angle) * 1.1;
+    frond.castShadow = true;
+    palm.add(frond);
+  }
+  palm.position.set(x, 0, z);
+  return palm;
+}
+
+const bldgColors = [0xcdb89d, 0xbfa88e, 0xd6c7b2, 0xb8a38a];
 for (let z = -240; z <= 240; z += 24) {
-  // عمود إنارة
-  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 6.5), new THREE.MeshStandardMaterial({ color: 0x64748b }));
-  pole.position.set(-8.2, 3.25, z);
+  // عمود إنارة بذراع
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.1, 6.8, 8), new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.6, roughness: 0.4 }));
+  pole.position.set(-8.1, 3.4, z);
+  pole.castShadow = true;
   roadGroup.add(pole);
 
-  // نخلة مبسطة
-  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.28, 5.5), new THREE.MeshStandardMaterial({ color: 0x78350f }));
-  trunk.position.set(9.2, 2.75, z + 8);
-  roadGroup.add(trunk);
-  const leaves = new THREE.Mesh(new THREE.ConeGeometry(1.8, 2.2, 7), new THREE.MeshStandardMaterial({ color: 0x15803d }));
-  leaves.position.set(9.2, 5.8, z + 8);
-  roadGroup.add(leaves);
+  const arm = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.08, 0.08), new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.6 }));
+  arm.position.set(-7.65, 6.75, z);
+  roadGroup.add(arm);
 
-  // مبنى جانبي
-  const h = 6 + (Math.abs(z) % 8);
-  const bldg = new THREE.Mesh(
-    new THREE.BoxGeometry(8, h, 12),
-    new THREE.MeshStandardMaterial({ color: 0xd6c7b2 })
-  );
-  bldg.position.set(-16, h / 2, z + 6);
+  // نخلة واقعية
+  roadGroup.add(createPalmTree(9.2, z + 8));
+
+  // مبنى جانبي مع نوافذ
+  const h = 6.5 + (Math.abs(z) % 9);
+  const bldgMat = new THREE.MeshStandardMaterial({ color: bldgColors[Math.abs(z) % bldgColors.length], roughness: 0.88 });
+  const bldg = new THREE.Mesh(new THREE.BoxGeometry(8.5, h, 12.5), bldgMat);
+  bldg.position.set(-16.5, h / 2, z + 6);
+  bldg.castShadow = true;
+  bldg.receiveShadow = true;
   roadGroup.add(bldg);
 }
 
-// حفر وتشققات 3D على الشارع
+// حفر وتشققات وتلف سطح على الشارع
 const roadDefects = [];
 const defectTypes = ["Pothole", "Crack", "Surface Damage"];
 for (let i = 0; i < 30; i++) {
@@ -298,17 +376,20 @@ for (let i = 0; i < 30; i++) {
   const radius = type === "Pothole" ? 0.55 + Math.random() * 0.45 : 0.75;
 
   const mesh = new THREE.Mesh(
-    new THREE.CircleGeometry(radius, 16),
-    new THREE.MeshBasicMaterial({ color: type === "Pothole" ? 0x090d16 : (type === "Crack" ? 0x44403c : 0x78716c) })
+    new THREE.CircleGeometry(radius, 18),
+    new THREE.MeshStandardMaterial({
+      color: type === "Pothole" ? 0x111317 : (type === "Crack" ? 0x3b3530 : 0x6e655c),
+      roughness: 0.95
+    })
   );
   mesh.rotation.x = -Math.PI / 2;
-  mesh.position.set(xPos, 0.05, zPos);
+  mesh.position.set(xPos, 0.04, zPos);
   roadGroup.add(mesh);
 
   roadDefects.push({ id: i + 1, type, x: xPos, z: zPos, radius, detected: false });
 }
 
-// بناء مجسم الدرون الرباعية (Quadcopter 3D)
+// مجسم الدرون الرباعية 3D
 const droneGroup = new THREE.Group();
 const clickableParts = [];
 
@@ -317,43 +398,38 @@ function registerClickable(mesh, partKey) {
   clickableParts.push(mesh);
 }
 
-// الجسم المركزي (Frame)
 const bodyMesh = new THREE.Mesh(
   new THREE.BoxGeometry(1.1, 0.28, 1.3),
-  new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.6, roughness: 0.3 })
+  new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.65, roughness: 0.3 })
 );
 bodyMesh.castShadow = true;
 registerClickable(bodyMesh, "frame");
 droneGroup.add(bodyMesh);
 
-// وحدة التحكم (FC) أعلى الهيكل
 const fcMesh = new THREE.Mesh(
   new THREE.BoxGeometry(0.45, 0.12, 0.45),
-  new THREE.MeshStandardMaterial({ color: 0x0284c7 })
+  new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.35 })
 );
 fcMesh.position.set(0, 0.2, 0);
 registerClickable(fcMesh, "fc");
 droneGroup.add(fcMesh);
 
-// البطارية (Battery) في الخلف
 const batMesh = new THREE.Mesh(
   new THREE.BoxGeometry(0.55, 0.22, 0.65),
-  new THREE.MeshStandardMaterial({ color: 0xf59e0b })
+  new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.4 })
 );
 batMesh.position.set(0, 0.22, 0.35);
 registerClickable(batMesh, "battery");
 droneGroup.add(batMesh);
 
-// كاميرا المسح في المقدمة والأسفل
 const camMesh = new THREE.Mesh(
   new THREE.SphereGeometry(0.2, 16, 16),
-  new THREE.MeshStandardMaterial({ color: 0x38bdf8, metalness: 0.8 })
+  new THREE.MeshStandardMaterial({ color: 0x38bdf8, metalness: 0.85, roughness: 0.2 })
 );
 camMesh.position.set(0, -0.18, -0.55);
 registerClickable(camMesh, "camera");
 droneGroup.add(camMesh);
 
-// الأذرع الأربعة + المحركات + المراوح
 const armOffsets = [
   [-0.95, 0, -0.95],
   [ 0.95, 0, -0.95],
@@ -363,26 +439,24 @@ const armOffsets = [
 const propellers = [];
 
 armOffsets.forEach((pos, idx) => {
-  // ذراع
   const arm = new THREE.Mesh(
     new THREE.BoxGeometry(0.14, 0.1, 1.5),
-    new THREE.MeshStandardMaterial({ color: 0x334155 })
+    new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.5, roughness: 0.4 })
   );
   arm.position.set(pos[0] * 0.5, 0, pos[2] * 0.5);
   arm.rotation.y = idx === 0 || idx === 3 ? Math.PI / 4 : -Math.PI / 4;
+  arm.castShadow = true;
   registerClickable(arm, "frame");
   droneGroup.add(arm);
 
-  // محرك
   const motor = new THREE.Mesh(
     new THREE.CylinderGeometry(0.16, 0.16, 0.22, 16),
-    new THREE.MeshStandardMaterial({ color: idx < 2 ? 0xef4444 : 0x94a3b8 })
+    new THREE.MeshStandardMaterial({ color: idx < 2 ? 0xef4444 : 0x94a3b8, metalness: 0.7, roughness: 0.3 })
   );
   motor.position.set(pos[0], 0.12, pos[2]);
   registerClickable(motor, "motors");
   droneGroup.add(motor);
 
-  // مروحة
   const prop = new THREE.Mesh(
     new THREE.BoxGeometry(1.15, 0.02, 0.11),
     new THREE.MeshStandardMaterial({ color: 0xe2e8f0, transparent: true, opacity: 0.85 })
@@ -396,7 +470,6 @@ armOffsets.forEach((pos, idx) => {
 droneGroup.position.set(0, 0.35, 0);
 scene.add(droneGroup);
 
-// النقر على أجزاء الدرون باللمس أو الماوس
 const raycaster = new THREE.Raycaster();
 const pointer = new THREE.Vector2();
 
@@ -410,11 +483,10 @@ renderer.domElement.addEventListener("pointerdown", (e) => {
   }
 });
 
-// حالة الطيران والتحكم
 let isAirborne = false;
 let targetAlt = 0.35;
 let propSpeed = 0;
-let camMode = 0; // 0: خلف الدرون، 1: قريب لفحص الأجزاء، 2: علوي
+let camMode = 0;
 let detectedCount = 0;
 const keys = {};
 const touchMove = { x: 0, y: 0, z: 0 };
@@ -445,7 +517,6 @@ function switchCameraView() {
   camMode = (camMode + 1) % 3;
 }
 
-// ربط جويستك PS4
 function connectGamepad() {
   const gps = navigator.getGamepads ? navigator.getGamepads() : [];
   let gp = null;
@@ -496,23 +567,20 @@ function readInputs() {
   return { mx, my, mz };
 }
 
-// رسم شاشة كاميرا الدرون السفلية (FPV Canvas)
 const fpvCanvas = document.getElementById("fpvCanvas");
 const fctx = fpvCanvas.getContext("2d");
 
 function renderFPVCamera(speedKmh) {
-  fctx.fillStyle = "#44403c";
+  fctx.fillStyle = "#57534e";
   fctx.fillRect(0, 0, 320, 180);
   fctx.fillStyle = "#292524";
   fctx.fillRect(45, 0, 230, 180);
 
-  // خطوط الشارع
-  fctx.strokeStyle = "#facc15";
+  fctx.strokeStyle = "#eab308";
   fctx.lineWidth = 3;
   fctx.beginPath(); fctx.moveTo(50, 0); fctx.lineTo(50, 180); fctx.stroke();
   fctx.beginPath(); fctx.moveTo(270, 0); fctx.lineTo(270, 180); fctx.stroke();
 
-  // إظهار العيوب القريبة من موقع الدرون داخل الكاميرا
   roadDefects.forEach(d => {
     const relZ = d.z - droneGroup.position.z;
     const relX = d.x - droneGroup.position.x;
@@ -526,7 +594,6 @@ function renderFPVCamera(speedKmh) {
       fctx.arc(sx, sy, rPx, 0, Math.PI * 2);
       fctx.fill();
 
-      // مربع AI Detection
       const col = d.type === "Pothole" ? "#ef4444" : (d.type === "Crack" ? "#f97316" : "#facc15");
       fctx.strokeStyle = col;
       fctx.lineWidth = 2;
@@ -535,7 +602,6 @@ function renderFPVCamera(speedKmh) {
       fctx.font = "bold 10px sans-serif";
       fctx.fillText(d.type, sx - rPx - 4, sy - rPx - 7);
 
-      // تسجيل الرصد تلقائياً عند المرور فوق الضرر
       if (isAirborne && !d.detected && Math.abs(relZ) < 2.2 && Math.abs(relX) < 3.0) {
         d.detected = true;
         detectedCount++;
@@ -546,7 +612,6 @@ function renderFPVCamera(speedKmh) {
     }
   });
 
-  // HUD الكاميرا
   fctx.strokeStyle = "rgba(56, 189, 248, 0.75)";
   fctx.strokeRect(10, 10, 300, 160);
   fctx.fillStyle = "#38bdf8";
@@ -554,13 +619,11 @@ function renderFPVCamera(speedKmh) {
   fctx.fillText(`ALT:${droneGroup.position.y.toFixed(1)}m  SPD:${speedKmh.toFixed(0)}km/h`, 18, 25);
 }
 
-// الحلقة الرئيسية للمحاكاة
 function animate() {
   requestAnimationFrame(animate);
 
   const { mx, my, mz } = readInputs();
 
-  // سرعة المراوح والإقلاع
   const targetProp = isAirborne ? 0.65 : 0;
   propSpeed += (targetProp - propSpeed) * 0.08;
   propellers.forEach((p, i) => {
@@ -584,12 +647,10 @@ function animate() {
     droneGroup.rotation.x *= 0.85;
   }
 
-  // تحديث العدادات
   const displayAlt = Math.max(0, droneGroup.position.y - 0.35);
   document.getElementById("hudAlt").innerText = displayAlt.toFixed(1) + " m";
   document.getElementById("hudSpeed").innerText = speedKmh.toFixed(0) + " km/h";
 
-  // تحريك الكاميرا الرئيسية حسب الزاوية المختارة
   if (camMode === 0) {
     camera.position.lerp(new THREE.Vector3(droneGroup.position.x, droneGroup.position.y + 2.4, droneGroup.position.z + 5.5), 0.12);
     camera.lookAt(droneGroup.position.x, droneGroup.position.y, droneGroup.position.z - 6);
