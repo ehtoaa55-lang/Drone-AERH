@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Drone-AERH | محاكي كشف تلف الطرق العراقية</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --panel: #111827;
+      --border: #1f2937;
+      --accent: #38bdf8;
+      --gold: #f59e0b;
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+    }
+    * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); }
+    header {
+      background: #0f172a; border-bottom: 1px solid var(--border);
+      padding: 12px 20px; display: flex; flex-wrap: wrap;
+      justify-content: space-between; align-items: center; gap: 10px;
+    }
+    header h1 { margin: 0; font-size: 1.15rem; color: var(--accent); }
+    .badge {
+      padding: 5px 12px; border-radius: 20px; font-size: 0.85rem;
+      background: #1e293b; border: 1px solid #334155;
+    }
+    .badge.connected { border-color: #22c55e; color: #4ade80; }
+    .controls-bar {
+      display: flex; flex-wrap: wrap; gap: 10px; padding: 12px 20px;
+      background: var(--panel); border-bottom: 1px solid var(--border);
+      align-items: center;
+    }
+    select, button {
+      background: #1e293b; color: var(--text); border: 1px solid #334155;
+      padding: 8px 12px; border-radius: 8px; cursor: pointer; font-size: 0.9rem;
+    }
+    button.primary { background: #0284c7; border-color: #0369a1; font-weight: bold; }
+    button.danger { background: #dc2626; border-color: #b91c1c; }
+    .grid {
+      display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 14px;
+      padding: 14px 20px;
+    }
+    @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: 12px; overflow: hidden; display: flex; flex-direction: column;
+    }
+    .card-header {
+      padding: 10px 14px; border-bottom: 1px solid var(--border);
+      display: flex; justify-content: space-between; align-items: center;
+      font-weight: bold; font-size: 0.95rem;
+    }
+    canvas { width: 100%; height: 390px; display: block; background: #1c1917; }
+    #map { width: 100%; height: 390px; }
+    .stats {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px;
+      padding: 0 20px 14px;
+    }
+    @media (max-width: 700px) { .stats { grid-template-columns: repeat(2, 1fr); } }
+    .stat-box {
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: 10px; padding: 12px; text-align: center;
+    }
+    .stat-box .num { font-size: 1.4rem; font-weight: bold; color: var(--accent); }
+    .stat-box .lbl { font-size: 0.8rem; color: var(--muted); }
+    .table-wrap { padding: 0 20px 24px; overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; background: var(--panel); border-radius: 10px; overflow: hidden; }
+    th, td { padding: 9px 12px; border-bottom: 1px solid var(--border); text-align: right; font-size: 0.85rem; }
+    th { background: #1e293b; color: var(--accent); }
+    .sev-High { color: #f87171; font-weight: bold; }
+    .sev-Medium { color: #fb923c; font-weight: bold; }
+    .sev-Low { color: #facc15; font-weight: bold; }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>🚁 Drone-AERH | محاكي المسح الذكي لتلف الطرق في العراق</h1>
+  <div id="gpStatus" class="badge">🎮 PS4 Controller: اضغط أي زر في اليد لتفعيلها (أو استخدم الأسهم + Space)</div>
+</header>
+
+<div class="controls-bar">
+  <label>اختر الطريق العراقي:</label>
+  <select id="roadSelect">
+    <option value="qassim">طريق محمد القاسم السريع - بغداد</option>
+    <option value="airport">طريق مطار بغداد الدولي</option>
+    <option value="sadoon">شارع السعدون - وسط بغداد</option>
+    <option value="karrada">شارع الكرادة داخل - بغداد</option>
+  </select>
+  <button class="primary" onclick="scanNow()">📸 فحص النقطة الآن (زر X)</button>
+  <button id="autoBtn" onclick="toggleAutoScan()">🤖 الكشف التلقائي: مفعّل</button>
+  <button onclick="exportCSV()">📥 تصدير تقرير البلدية (CSV)</button>
+  <button class="danger" onclick="resetSim()">🗑️ تصفير المسح</button>
+</div>
+
+<div class="grid">
+  <div class="card">
+    <div class="card-header">
+      <span>📷 كاميرا الدرون + AI Vision Overlay</span>
+      <span id="telemetry" style="font-size:0.8rem; color:#38bdf8;">Alt: 18m | Speed: 0 km/h</span>
+    </div>
+    <canvas id="droneCam" width="720" height="390"></canvas>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <span>🗺️ خريطة أضرار الطريق (Road Damage Map)</span>
+      <span id="coords" style="font-size:0.8rem; color:#f59e0b;">33.3380, 44.4120</span>
+    </div>
+    <div id="map"></div>
+  </div>
+</div>
+
+<div class="stats">
+  <div class="stat-box"><div class="num" id="stTotal">0</div><div class="lbl">إجمالي الأضرار المرصودة</div></div>
+  <div class="stat-box"><div class="num" id="stPothole" style="color:#f87171;">0</div><div class="lbl">🕳️ حفر (Potholes)</div></div>
+  <div class="stat-box"><div class="num" id="stCrack" style="color:#fb923c;">0</div><div class="lbl">〰️ تشققات (Cracks)</div></div>
+  <div class="stat-box"><div class="num" id="stSurface" style="color:#facc15;">0</div><div class="lbl">⚠️ تلف سطح (Surface)</div></div>
+</div>
+
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th>#</th>
+        <th>الطريق</th>
+        <th>نوع الضرر</th>
+        <th>نسبة المساحة</th>
+        <th>الخطورة</th>
+        <th>الإحداثيات (Lat, Lon)</th>
+        <th>الإجراء المقترح</th>
+      </tr>
+    </thead>
+    <tbody id="reportBody"></tbody>
+  </table>
+</div>
+
+<script>
+const ROADS = {
+  qassim:  { name: "طريق محمد القاسم السريع", lat: 33.3425, lon: 44.4185, dLat: 0.00018, dLon: -0.00012 },
+  airport: { name: "طريق مطار بغداد الدولي", lat: 33.2790, lon: 44.2850, dLat: -0.00008, dLon: -0.00022 },
+  sadoon:  { name: "شارع السعدون", lat: 33.3268, lon: 44.4122, dLat: -0.00015, dLon: 0.00010 },
+  karrada: { name: "شارع الكرادة داخل", lat: 33.3045, lon: 44.4265, dLat: -0.00014, dLon: 0.00009 }
+};
+
+let currentRoadKey = "qassim";
+let drone = { x: 360, y: 195, alt: 18, vx: 0, vy: 0, distance: 0, lat: ROADS.qassim.lat, lon: ROADS.qassim.lon };
+let autoScan = true;
+let defects = [];
+let detectedLog = [];
+let lastBtnX = false;
+let keys = {};
+
+// إعداد الخريطة
+const map = L.map('map').setView([drone.lat, drone.lon], 16);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  attribution: '&copy; OpenStreetMap'
+}).addTo(map);
+
+const droneIcon = L.divIcon({
+  html: '<div style="font-size:22px;">🚁</div>',
+  className: '', iconSize: [24, 24], iconAnchor: [12, 12]
+});
+let droneMarker = L.marker([drone.lat, drone.lon], { icon: droneIcon }).addTo(map);
+let pathLine = L.polyline([[drone.lat, drone.lon]], { color: '#38bdf8', weight: 3 }).addTo(map);
+let damageLayer = L.layerGroup().addTo(map);
+
+// توليد عيوب طريق عشوائية على الأسفلت العراقي
+function spawnDefects() {
+  defects = [];
+  const types = ["Pothole", "Crack", "Surface damage"];
+  for (let i = 0; i < 28; i++) {
+    const type = types[Math.floor(Math.random() * types.length)];
+    const w = type === "Pothole" ? 36 + Math.random() * 44 : (type === "Crack" ? 55 + Math.random() * 65 : 60 + Math.random() * 70);
+    const h = type === "Crack" ? 14 + Math.random() * 14 : 28 + Math.random() * 38;
+    const areaPct = +((w * h) / (720 * 390) * 100 * 6.5).toFixed(1);
+    let severity = "Low";
+    if (type === "Pothole" && areaPct >= 7.5) severity = "High";
+    else if (areaPct >= 10 || (type === "Pothole" && areaPct >= 4.0)) severity = "Medium";
+
+    defects.push({
+      id: i + 1,
+      x: 130 + Math.random() * 460,
+      y: -i * 140 - 60,
+      w, h, type, areaPct, severity,
+      scanned: false
+    });
+  }
+}
+
+document.getElementById("roadSelect").addEventListener("change", (e) => {
+  currentRoadKey = e.target.value;
+  resetSim();
+});
+
+window.addEventListener("keydown", e => {
+  keys[e.code] = true;
+  if (e.code === "Space") { e.preventDefault(); scanNow(); }
+});
+window.addEventListener("keyup", e => keys[e.code] = false);
+
+function toggleAutoScan() {
+  autoScan = !autoScan;
+  document.getElementById("autoBtn").innerText = autoScan ? "🤖 الكشف التلقائي: مفعّل" : "🤖 الكشف التلقائي: متوقف";
+}
+
+function resetSim() {
+  const r = ROADS[currentRoadKey];
+  drone = { x: 360, y: 270, alt: 18, vx: 0, vy: 0, distance: 0, lat: r.lat, lon: r.lon };
+  detectedLog = [];
+  damageLayer.clearLayers();
+  pathLine.setLatLngs([[drone.lat, drone.lon]]);
+  droneMarker.setLatLng([drone.lat, drone.lon]);
+  map.setView([drone.lat, drone.lon], 16);
+  document.getElementById("reportBody").innerHTML = "";
+  updateStats();
+  spawnDefects();
+}
+
+function readControls() {
+  let mx = 0, my = 0, altDelta = 0, triggerX = false;
+
+  // كيبورد
+  if (keys["ArrowLeft"] || keys["KeyA"]) mx -= 1;
+  if (keys["ArrowRight"] || keys["KeyD"]) mx += 1;
+  if (keys["ArrowUp"] || keys["KeyW"]) my -= 1;
+  if (keys["ArrowDown"] || keys["KeyS"]) my += 1;
+  if (keys["KeyQ"]) altDelta -= 0.2;
+  if (keys["KeyE"]) altDelta += 0.2;
+
+  // يد تحكم PS4 (Gamepad API)
+  const gps = navigator.getGamepads ? navigator.getGamepads() : [];
+  let gp = null;
+  for (let i = 0; i < gps.length; i++) { if (gps[i]) { gp = gps[i]; break; } }
+
+  if (gp) {
+    const st = document.getElementById("gpStatus");
+    st.innerText = "🎮 متصل: " + gp.id.slice(0, 34);
+    st.classList.add("connected");
+
+    const lx = Math.abs(gp.axes[0]) > 0.15 ? gp.axes[0] : 0;
+    const ly = Math.abs(gp.axes[1]) > 0.15 ? gp.axes[1] : 0;
+    const ry = Math.abs(gp.axes[3] || 0) > 0.15 ? gp.axes[3] : 0;
+
+    mx += lx;
+    my += ly;
+    altDelta += -ry * 0.25;
+
+    const btnX = gp.buttons[0] ? gp.buttons[0].pressed : false;
+    if (btnX && !lastBtnX) triggerX = true;
+    lastBtnX = btnX;
+  }
+
+  return { mx, my, altDelta, triggerX };
+}
+
+function registerDefect(d) {
+  if (d.scanned) return;
+  d.scanned = true;
+  const r = ROADS[currentRoadKey];
+  const entry = {
+    num: detectedLog.length + 1,
+    road: r.name,
+    type: d.type,
+    area: d.areaPct,
+    severity: d.severity,
+    lat: +drone.lat.toFixed(6),
+    lon: +drone.lon.toFixed(6)
+  };
+  detectedLog.push(entry);
+
+  const color = d.severity === "High" ? "#ef4444" : (d.severity === "Medium" ? "#f97316" : "#eab308");
+  L.circleMarker([entry.lat, entry.lon], {
+    radius: 8, color: "#000", weight: 1, fillColor: color, fillOpacity: 0.9
+  }).bindPopup(`<b>${entry.type}</b><br>الخطورة: ${entry.severity}<br>المساحة: ${entry.area}%`).addTo(damageLayer);
+
+  const action = entry.severity === "High" ? "صيانة عاجلة (ترقيع إسفلتي فوري)" :
+                 entry.severity === "Medium" ? "جدولة صيانة قريبة" : "مراقبة دورية";
+
+  const tr = document.createElement("tr");
+  tr.innerHTML = `
+    <td>${entry.num}</td>
+    <td>${entry.road}</td>
+    <td>${entry.type}</td>
+    <td>${entry.area}%</td>
+    <td class="sev-${entry.severity}">${entry.severity}</td>
+    <td>${entry.lat}, ${entry.lon}</td>
+    <td>${action}</td>
+  `;
+  document.getElementById("reportBody").prepend(tr);
+  updateStats();
+}
+
+function scanNow() {
+  defects.forEach(d => {
+    const dx = Math.abs((d.x + d.w / 2) - drone.x);
+    const dy = Math.abs((d.y + d.h / 2) - drone.y);
+    if (dx < 140 && dy < 120) registerDefect(d);
+  });
+}
+
+function updateStats() {
+  document.getElementById("stTotal").innerText = detectedLog.length;
+  document.getElementById("stPothole").innerText = detectedLog.filter(x => x.type === "Pothole").length;
+  document.getElementById("stCrack").innerText = detectedLog.filter(x => x.type === "Crack").length;
+  document.getElementById("stSurface").innerText = detectedLog.filter(x => x.type === "Surface damage").length;
+}
+
+function exportCSV() {
+  if (!detectedLog.length) { alert("لا توجد أضرار مسجلة للتصدير بعد."); return; }
+  const headers = ["ID,Road,Damage_Type,Area_Pct,Severity,Lat,Lon"];
+  const rows = detectedLog.map(d => `${d.num},"${d.road}",${d.type},${d.area},${d.severity},${d.lat},${d.lon}`);
+  const blob = new Blob(["\uFEFF" + headers.concat(rows).join("\n")], { type: "text/csv;charset=utf-8;" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "iraq_road_damage_report.csv";
+  a.click();
+}
+
+// حلقة الرسم والمحاكاة
+const canvas = document.getElementById("droneCam");
+const ctx = canvas.getContext("2d");
+let roadScroll = 0;
+
+function loop() {
+  const { mx, my, altDelta, triggerX } = readControls();
+
+  drone.x = Math.max(120, Math.min(600, drone.x + mx * 4.5));
+  drone.y = Math.max(80, Math.min(320, drone.y + my * 4.0));
+  drone.alt = Math.max(8, Math.min(35, drone.alt + altDelta));
+
+  const forwardSpeed = Math.max(0, -my) * 3.5;
+  roadScroll += forwardSpeed;
+
+  if (Math.abs(mx) > 0.05 || Math.abs(my) > 0.05) {
+    const r = ROADS[currentRoadKey];
+    drone.lat += (-my) * r.dLat * 0.12 + mx * 0.00001;
+    drone.lon += (-my) * r.dLon * 0.12 + mx * 0.00002;
+    droneMarker.setLatLng([drone.lat, drone.lon]);
+    pathLine.addLatLng([drone.lat, drone.lon]);
+    map.panTo([drone.lat, drone.lon], { animate: false });
+  }
+
+  document.getElementById("telemetry").innerText = `Alt: ${drone.alt.toFixed(1)}m | Speed: ${(forwardSpeed * 12).toFixed(0)} km/h`;
+  document.getElementById("coords").innerText = `${drone.lat.toFixed(5)}, ${drone.lon.toFixed(5)}`;
+
+  // رسم مشهد الطريق العراقي
+  ctx.fillStyle = "#44403c"; // أكتاف الطريق الترابية
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  // الإسفلت
+  ctx.fillStyle = "#262626";
+  ctx.fillRect(100, 0, 520, canvas.height);
+
+  // خطوط الطريق
+  ctx.strokeStyle = "#facc15";
+  ctx.lineWidth = 4;
+  ctx.beginPath(); ctx.moveTo(110, 0); ctx.lineTo(110, canvas.height); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(610, 0); ctx.lineTo(610, canvas.height); ctx.stroke();
+
+  ctx.strokeStyle = "#e5e7eb";
+  ctx.setLineDash([28, 24]);
+  ctx.lineDashOffset = -roadScroll;
+  ctx.beginPath(); ctx.moveTo(360, 0); ctx.lineTo(360, canvas.height); ctx.stroke();
+  ctx.setLineDash([]);
+
+  // تحريك ورسم العيوب + إطار كشف AI
+  defects.forEach(d => {
+    d.y += forwardSpeed;
+    if (d.y > canvas.height + 60) {
+      d.y = -280 - Math.random() * 200;
+      d.scanned = false;
+    }
+
+    // شكل العيب على الأسفلت
+    if (d.type === "Pothole") {
+      ctx.fillStyle = "#111827";
+      ctx.beginPath();
+      ctx.ellipse(d.x + d.w/2, d.y + d.h/2, d.w/2, d.h/2, 0, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (d.type === "Crack") {
+      ctx.strokeStyle = "#090d16";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(d.x, d.y + d.h/2);
+      ctx.lineTo(d.x + d.w * 0.4, d.y + 2);
+      ctx.lineTo(d.x + d.w * 0.7, d.y + d.h - 2);
+      ctx.lineTo(d.x + d.w, d.y + d.h/2);
+      ctx.stroke();
+    } else {
+      ctx.fillStyle = "rgba(120, 113, 108, 0.45)";
+      ctx.fillRect(d.x, d.y, d.w, d.h);
+    }
+
+    // مربع AI Detection
+    const boxColor = d.severity === "High" ? "#ef4444" : (d.severity === "Medium" ? "#f97316" : "#eab308");
+    ctx.strokeStyle = boxColor;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(d.x - 4, d.y - 4, d.w + 8, d.h + 8);
+    ctx.fillStyle = boxColor;
+    ctx.font = "bold 12px sans-serif";
+    ctx.fillText(`${d.type} [${d.severity}]`, d.x - 4, d.y - 8);
+
+    // الكشف التلقائي عند مرور مجال الرؤية
+    const inView = Math.abs((d.x + d.w/2) - drone.x) < 95 && Math.abs((d.y + d.h/2) - drone.y) < 85;
+    if (autoScan && inView && d.y > 0 && d.y < canvas.height) {
+      registerDefect(d);
+    }
+  });
+
+  if (triggerX) scanNow();
+
+  // إطار تركيز كاميرا الدرون (HUD Crosshair)
+  ctx.strokeStyle = "#38bdf8";
+  ctx.lineWidth = 2;
+  ctx.strokeRect(drone.x - 90, drone.y - 75, 180, 150);
+  ctx.beginPath();
+  ctx.moveTo(drone.x - 12, drone.y); ctx.lineTo(drone.x + 12, drone.y);
+  ctx.moveTo(drone.x, drone.y - 12); ctx.lineTo(drone.x, drone.y + 12);
+  ctx.stroke();
+
+  requestAnimationFrame(loop);
+}
+
+spawnDefects();
+loop();
+</script>
+</body>
+</html>
