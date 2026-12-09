@@ -79,7 +79,7 @@
       position: relative; width: 100%; height: 165px; border-radius: 8px; overflow: hidden;
       border: 1px solid rgba(245, 158, 11, 0.45); background: #1c1917;
     }
-    #fpv3DImg { width: 100%; height: 100%; object-fit: cover; display: block; }
+    #fpv3DCanvas { width: 100%; height: 100%; display: block; }
     #fpvOverlay { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
     .detect-feed {
       margin-top: 6px; font-size: 0.75rem; max-height: 75px; overflow-y: auto;
@@ -94,7 +94,6 @@
     .dpad button { padding: 9px 0; font-size: 0.9rem; text-align: center; }
     .alt-btns { display: flex; flex-direction: column; gap: 5px; }
 
-    /* نافذة اختيار نوع الضرر بعد أخذ لقطة (مربع Square) */
     .modal-backdrop {
       position: fixed; inset: 0; z-index: 30;
       background: rgba(2, 6, 23, 0.78); backdrop-filter: blur(4px);
@@ -167,12 +166,12 @@
     <span id="envTag">شارع عراقي</span>
   </div>
   <div class="fpv-stage">
-    <img id="fpv3DImg" alt="3D Camera View" />
+    <canvas id="fpv3DCanvas" width="320" height="180"></canvas>
     <canvas id="fpvOverlay" width="320" height="180"></canvas>
   </div>
   <div class="detect-feed" id="detectLog">
-    <b>مربع (Square):</b> أخذ لقطة وتحديد نوع الضرر.<br>
-    <b>مثلث (Triangle):</b> إلغاء/إغلاق القائمة أو حذف آخر ضرر.
+    <b>الگير الأيمن:</b> يمين/يسار للدوران، فوق/تحت للارتفاع.<br>
+    <b>مربع (Square):</b> التقاط صورة وتحديد الضرر | <b>مثلث:</b> إلغاء.
   </div>
 </div>
 
@@ -199,12 +198,12 @@
     <button onpointerdown="touchMove.x=1" onpointerup="touchMove.x=0">➡️</button>
   </div>
   <div class="alt-btns">
-    <button onpointerdown="touchMove.y=1" onpointerup="touchMove.y=0">🔼 ارتفاع</button>
+    <button onpointerdown="touchMove.y=1" onpointerup="touchMove.y=0">🔼 ارتفاع +</button>
+    <button onpointerdown="touchMove.y=-1" onpointerup="touchMove.y=0">🔽 ارتفاع -</button>
     <button onclick="captureSnapshot()">🟦 التقاط (مربع)</button>
   </div>
 </div>
 
-<!-- قائمة تحديد نوع الضرر بعد الضغط على مربع (Square) -->
 <div id="damageModal" class="modal-backdrop">
   <div class="modal-card">
     <h3>📸 تم التقاط صورة — حدد نوع الضرر:</h3>
@@ -243,8 +242,8 @@ const PART_DETAILS = {
   frame: "<b>الهيكل الرباعي (Frame):</b> هيكل يربط الأذرع الأربعة ويدعم الدوران الكامل في الجو.",
   motors: "<b>المحركات الأربعة (Motors):</b> تولّد الدفع وتتحكم بالدوران الأفقي (Yaw) والارتفاع.",
   props: "<b>المراوح (Propellers):</b> تدور بسرعات متوازنة لتثبيت الدرون ودورانه حول محوره.",
-  camera: "<b>كاميرا المسح (Camera):</b> تلتقط اللقطات عند الضغط على زر المربع (Square) لتصنيف الضرر.",
-  fc: "<b>وحدة التحكم (Flight Controller):</b> تترجم حركة الگير الأيمن والأيسر إلى حركة ودوران سلس.",
+  camera: "<b>كاميرا المسح (Camera):</b> تلتقط اللقطات وتعرض الحفر والتشققات وتلف السطح في شاشة 3D السفلية.",
+  fc: "<b>وحدة التحكم (Flight Controller):</b> تترجم حركة الگير الأيمن (دوران ورفع/خفض) والأيسر إلى حركة سلسة.",
   battery: "<b>البطارية (Battery):</b> تزود المحركات والكاميرا بالطاقة أثناء المسح."
 };
 
@@ -255,7 +254,6 @@ function selectPart(key) {
   document.querySelectorAll(".chip")[mapIdx[key]]?.classList.add("active");
 }
 
-// إعداد Three.js
 const container = document.getElementById("sceneContainer");
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0xcfa374);
@@ -263,33 +261,82 @@ scene.fog = new THREE.FogExp2(0xcfa374, 0.0065);
 
 const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 450);
 
-const fpvWidth = 320, fpvHeight = 180;
-const fpvCamera = new THREE.PerspectiveCamera(65, fpvWidth / fpvHeight, 0.1, 150);
-const fpvTarget = new THREE.WebGLRenderTarget(fpvWidth, fpvHeight);
-const fpvPixels = new Uint8Array(fpvWidth * fpvHeight * 4);
-const fpvWorkCanvas = document.createElement("canvas");
-fpvWorkCanvas.width = fpvWidth;
-fpvWorkCanvas.height = fpvHeight;
-const fpvWorkCtx = fpvWorkCanvas.getContext("2d");
-const fpvImgEl = document.getElementById("fpv3DImg");
-
+// عارض رئيسي للشاشة الكاملة
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
 renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.shadowMap.enabled = true;
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 container.appendChild(renderer.domElement);
+
+// عارض منفصل لكاميرا 3D السفلية لمنع تعارض الشاشة البيضاء على التابلت
+const fpvWidth = 320, fpvHeight = 180;
+const fpvCamera = new THREE.PerspectiveCamera(65, fpvWidth / fpvHeight, 0.1, 150);
+const fpvCanvasEl = document.getElementById("fpv3DCanvas");
+const fpvRenderer = new THREE.WebGLRenderer({ canvas: fpvCanvasEl, antialias: true });
+fpvRenderer.setSize(fpvWidth, fpvHeight, false);
 
 scene.add(new THREE.HemisphereLight(0xfff7ed, 0x64748b, 0.95));
 const dirLight = new THREE.DirectionalLight(0xfffbeb, 1.2);
 dirLight.position.set(30, 50, 25);
-dirLight.castShadow = true;
 scene.add(dirLight);
 
-// بناء بيئتين: شارع عراقي (0) ومدينة GTA (1)
 const iraqGroup = new THREE.Group();
 const gtaGroup = new THREE.Group();
 gtaGroup.visible = false;
 scene.add(iraqGroup);
 scene.add(gtaGroup);
+
+const defectsByEnv = { 0: [], 1: [] };
+const defectTypes = ["Pothole", "Crack", "Surface Damage"];
+
+function createDefectMesh(type, radius, x, z) {
+  if (type === "Pothole") {
+    const g = new THREE.Group();
+    const hole = new THREE.Mesh(
+      new THREE.CircleGeometry(radius, 18),
+      new THREE.MeshStandardMaterial({ color: 0x090b0f, roughness: 0.95 })
+    );
+    hole.rotation.x = -Math.PI / 2;
+    hole.position.y = 0.04;
+    g.add(hole);
+
+    const rim = new THREE.Mesh(
+      new THREE.RingGeometry(radius * 0.92, radius * 1.15, 18),
+      new THREE.MeshStandardMaterial({ color: 0x3f3f46, roughness: 0.9, side: THREE.DoubleSide })
+    );
+    rim.rotation.x = -Math.PI / 2;
+    rim.position.y = 0.045;
+    g.add(rim);
+    g.position.set(x, 0, z);
+    return g;
+  }
+
+  if (type === "Crack") {
+    const g = new THREE.Group();
+    const crackMat = new THREE.MeshBasicMaterial({ color: 0x09090b, side: THREE.DoubleSide });
+    const seg1 = new THREE.Mesh(new THREE.PlaneGeometry(0.11, radius * 2.1), crackMat);
+    seg1.rotation.x = -Math.PI / 2;
+    seg1.rotation.z = 0.35;
+    seg1.position.set(0, 0.045, 0);
+    g.add(seg1);
+
+    const seg2 = new THREE.Mesh(new THREE.PlaneGeometry(0.09, radius * 1.5), crackMat);
+    seg2.rotation.x = -Math.PI / 2;
+    seg2.rotation.z = -0.65;
+    seg2.position.set(radius * 0.35, 0.045, radius * 0.25);
+    g.add(seg2);
+
+    g.position.set(x, 0, z);
+    return g;
+  }
+
+  const surf = new THREE.Mesh(
+    new THREE.PlaneGeometry(radius * 1.8, radius * 1.4),
+    new THREE.MeshStandardMaterial({ color: 0x57534e, roughness: 0.96, transparent: true, opacity: 0.85 })
+  );
+  surf.rotation.x = -Math.PI / 2;
+  surf.position.set(x, 0.04, z);
+  return surf;
+}
 
 function buildIraqiEnv() {
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(360, 600), new THREE.MeshStandardMaterial({ color: 0xb8996e, roughness: 0.95 }));
@@ -337,21 +384,34 @@ function buildIraqiEnv() {
     bldg.position.set(-16.5, h / 2, z);
     iraqGroup.add(bldg);
   }
+
+  for (let i = 0; i < 24; i++) {
+    const type = defectTypes[i % 3];
+    const zPos = -12 - i * 18;
+    const xPos = -4.5 + Math.random() * 9;
+    const radius = type === "Pothole" ? 0.55 + Math.random() * 0.35 : 0.75;
+    iraqGroup.add(createDefectMesh(type, radius, xPos, zPos));
+    defectsByEnv[0].push({ id: i + 1, type, x: xPos, z: zPos, radius });
+  }
 }
 
 function buildGTAEnv() {
-  // أرضية مدينة واسعة بنمط شوارع وتقاطعات
   const cityGround = new THREE.Mesh(new THREE.PlaneGeometry(420, 600), new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.85 }));
   cityGround.rotation.x = -Math.PI / 2;
   gtaGroup.add(cityGround);
 
-  // طريق رئيسي عريض بأسلوب مدينة مفتوحة
   const mainRoad = new THREE.Mesh(new THREE.PlaneGeometry(20, 600), new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.75 }));
   mainRoad.rotation.x = -Math.PI / 2;
   mainRoad.position.y = 0.02;
   gtaGroup.add(mainRoad);
 
-  // تقاطعات عرضية وأبراج ملونة متنوعة
+  for (let z = -275; z <= 275; z += 8) {
+    const laneDash = new THREE.Mesh(new THREE.PlaneGeometry(0.25, 3.2), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
+    laneDash.rotation.x = -Math.PI / 2;
+    laneDash.position.set(0, 0.032, z);
+    gtaGroup.add(laneDash);
+  }
+
   const neonColors = [0x38bdf8, 0xf59e0b, 0xec4899, 0x22c55e, 0xa855f7];
   for (let z = -260; z <= 260; z += 40) {
     const crossRoad = new THREE.Mesh(new THREE.PlaneGeometry(260, 14), new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.75 }));
@@ -371,7 +431,6 @@ function buildGTAEnv() {
     towerL.position.set(-18, hLeft / 2, z);
     gtaGroup.add(towerL);
 
-    // شريط إضاءة على واجهة البرج
     const stripL = new THREE.Mesh(new THREE.BoxGeometry(0.3, hLeft * 0.75, 1.2), new THREE.MeshBasicMaterial({ color: colL }));
     stripL.position.set(-12.3, hLeft * 0.45, z);
     gtaGroup.add(stripL);
@@ -384,12 +443,23 @@ function buildGTAEnv() {
     towerR.position.set(18, hRight / 2, z + 5);
     gtaGroup.add(towerR);
   }
+
+  for (let i = 0; i < 32; i++) {
+    const type = defectTypes[i % 3];
+    const zPos = -10 - i * 14;
+    const onCross = i % 5 === 0;
+    const xPos = onCross ? (-14 + Math.random() * 28) : (-7.5 + Math.random() * 15);
+    const radius = type === "Pothole" ? 0.65 + Math.random() * 0.45 : 0.85;
+
+    gtaGroup.add(createDefectMesh(type, radius, xPos, zPos));
+    defectsByEnv[1].push({ id: i + 1, type, x: xPos, z: zPos, radius });
+  }
 }
 
 buildIraqiEnv();
 buildGTAEnv();
 
-let envMode = 0; // 0: شارع عراقي، 1: مدينة GTA
+let envMode = 0;
 function toggleEnvironment() {
   envMode = (envMode + 1) % 2;
   const btn = document.getElementById("envBtn");
@@ -411,7 +481,6 @@ function toggleEnvironment() {
   }
 }
 
-// مجسم الدرون الرباعية 3D
 const droneGroup = new THREE.Group();
 const clickableParts = [];
 
@@ -427,7 +496,6 @@ const bodyMesh = new THREE.Mesh(
 registerClickable(bodyMesh, "frame");
 droneGroup.add(bodyMesh);
 
-// مؤشر أمامي واضح لتحديد جهة مقدمة الدرون أثناء الدوران الكامل
 const noseMesh = new THREE.Mesh(
   new THREE.ConeGeometry(0.18, 0.42, 8),
   new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
@@ -481,7 +549,6 @@ armOffsets.forEach((pos, idx) => {
 droneGroup.position.set(0, 0.35, 0);
 scene.add(droneGroup);
 
-// النقر على أجزاء الدرون
 const raycaster = new THREE.Raycaster();
 const pointer = new THREE.Vector2();
 renderer.domElement.addEventListener("pointerdown", (e) => {
@@ -494,14 +561,12 @@ renderer.domElement.addEventListener("pointerdown", (e) => {
   }
 });
 
-// حالة الطيران والدوران (Yaw) والتقاط الصور
 let isAirborne = false;
 let targetAlt = 0.35;
 let vel = { x: 0, z: 0 };
-let yawAngle = 0; // زاوية الدوران الكامل للدرون بالراديان
+let yawAngle = 0;
 let propSpeed = 0;
 let camMode = 0;
-let frameCounter = 0;
 let simTime = 0;
 let savedDamages = [];
 let selectedDamageType = "Pothole";
@@ -556,7 +621,7 @@ let lastBtnX = false, lastBtnSquare = false, lastBtnTriangle = false;
 
 function readInputs() {
   let mx = touchMove.x, my = touchMove.y, mz = touchMove.z;
-  let turnRight = 0; // دوران كامل يمين/يسار من الگير الأيمن
+  let turnRight = 0;
 
   if (keys["ArrowLeft"] || keys["KeyA"]) mx -= 1;
   if (keys["ArrowRight"] || keys["KeyD"]) mx += 1;
@@ -564,8 +629,8 @@ function readInputs() {
   if (keys["ArrowDown"] || keys["KeyS"]) mz += 1;
   if (keys["KeyE"]) my += 1;
   if (keys["KeyQ"]) my -= 1;
-  if (keys["KeyJ"]) turnRight += 1; // دوران يسار
-  if (keys["KeyL"]) turnRight -= 1; // دوران يمين
+  if (keys["KeyJ"]) turnRight += 1;
+  if (keys["KeyL"]) turnRight -= 1;
 
   const gps = navigator.getGamepads ? navigator.getGamepads() : [];
   let gp = null;
@@ -582,12 +647,16 @@ function readInputs() {
     mx += lx;
     mz += ly;
 
-    // الگير الأيمن: محور axes[2] يمين/يسار للدوران الكامل حول محور الدرون (Yaw)
+    // الگير الأيمن:
+    // محور axes[2] (يمين/يسار) -> دوران الدرون الكامل
+    // محور axes[3] (فوق/تحت) -> رفع الدرون للأعلى أو خفضه للأسفل
     const rx = Math.abs(gp.axes[2] || 0) > 0.15 ? (gp.axes[2] || 0) : 0;
-    turnRight += -rx;
+    const ryRaw = gp.axes.length > 5 ? (gp.axes[5] || gp.axes[3] || 0) : (gp.axes[3] || 0);
+    const ry = Math.abs(ryRaw) > 0.15 ? ryRaw : 0;
 
-    // أزرار DualShock 4 القياسية:
-    // 0 = Cross (X) ، 2 = Square (مربع) ، 3 = Triangle (مثلث)
+    turnRight += -rx;
+    my += -ry; // دفع الگير الأيمن للأعلى يرفع الدرون، وللأسفل ينزله
+
     const btnX = gp.buttons[0] ? gp.buttons[0].pressed : false;
     const btnSquare = gp.buttons[2] ? gp.buttons[2].pressed : false;
     const btnTriangle = gp.buttons[3] ? gp.buttons[3].pressed : false;
@@ -604,7 +673,6 @@ function readInputs() {
   return { mx, my, mz, turnRight };
 }
 
-// أخذ صورة بالمربع وفتح قائمة تحديد نوع الضرر
 function captureSnapshot() {
   if (isModalOpen) return;
   renderer.render(scene, camera);
@@ -641,7 +709,6 @@ function confirmDamage() {
   document.getElementById("damageModal").classList.remove("open");
 }
 
-// زر المثلث (Triangle): يغلق القائمة إذا كانت مفتوحة، أو يحذف آخر ضرر مسجل
 function cancelOrUndoTriangle() {
   if (isModalOpen) {
     isModalOpen = false;
@@ -664,34 +731,39 @@ const octx = fpvOverlay.getContext("2d");
 
 function update3DFPVCamera(speedKmh) {
   fpvCamera.position.set(droneGroup.position.x, Math.max(1.5, droneGroup.position.y - 0.35), droneGroup.position.z);
-  const lookTargetX = droneGroup.position.x - Math.sin(yawAngle) * 7;
-  const lookTargetZ = droneGroup.position.z - Math.cos(yawAngle) * 7;
+  const lookTargetX = droneGroup.position.x - Math.sin(yawAngle) * 7.5;
+  const lookTargetZ = droneGroup.position.z - Math.cos(yawAngle) * 7.5;
   fpvCamera.lookAt(lookTargetX, 0.05, lookTargetZ);
 
-  frameCounter++;
-  if (frameCounter % 2 === 0 && !isModalOpen) {
-    const prevTarget = renderer.getRenderTarget();
-    const prevDroneVis = droneGroup.visible;
-    droneGroup.visible = false;
-
-    renderer.setRenderTarget(fpvTarget);
-    renderer.render(scene, fpvCamera);
-    renderer.readRenderTargetPixels(fpvTarget, 0, 0, fpvWidth, fpvHeight, fpvPixels);
-
-    renderer.setRenderTarget(prevTarget);
-    droneGroup.visible = prevDroneVis;
-
-    const imgData = fpvWorkCtx.createImageData(fpvWidth, fpvHeight);
-    for (let y = 0; y < fpvHeight; y++) {
-      const srcRow = (fpvHeight - 1 - y) * fpvWidth * 4;
-      const dstRow = y * fpvWidth * 4;
-      imgData.data.set(fpvPixels.subarray(srcRow, srcRow + fpvWidth * 4), dstRow);
-    }
-    fpvWorkCtx.putImageData(imgData, 0, 0);
-    fpvImgEl.src = fpvWorkCanvas.toDataURL("image/jpeg", 0.7);
-  }
+  const prevDroneVis = droneGroup.visible;
+  droneGroup.visible = false;
+  fpvRenderer.render(scene, fpvCamera);
+  droneGroup.visible = prevDroneVis;
 
   octx.clearRect(0, 0, fpvWidth, fpvHeight);
+  const activeDefects = defectsByEnv[envMode] || [];
+
+  activeDefects.forEach(d => {
+    const dist = Math.hypot(d.x - droneGroup.position.x, d.z - droneGroup.position.z);
+    if (dist < 16) {
+      const proj = new THREE.Vector3(d.x, 0.05, d.z).project(fpvCamera);
+      if (proj.z < 1 && proj.x > -1.1 && proj.x < 1.1 && proj.y > -1.1 && proj.y < 1.1) {
+        const sx = (proj.x * 0.5 + 0.5) * fpvWidth;
+        const sy = (-proj.y * 0.5 + 0.5) * fpvHeight;
+        const boxW = Math.max(22, (d.radius * 42) / Math.max(2.2, dist));
+        const boxH = Math.max(16, (d.radius * 30) / Math.max(2.2, dist));
+
+        const col = d.type === "Pothole" ? "#ef4444" : (d.type === "Crack" ? "#f97316" : "#facc15");
+        octx.strokeStyle = col;
+        octx.lineWidth = 2;
+        octx.strokeRect(sx - boxW / 2, sy - boxH / 2, boxW, boxH);
+        octx.fillStyle = col;
+        octx.font = "bold 9px sans-serif";
+        octx.fillText(d.type, sx - boxW / 2, Math.max(12, sy - boxH / 2 - 3));
+      }
+    }
+  });
+
   octx.strokeStyle = "rgba(56, 189, 248, 0.75)";
   octx.strokeRect(8, 8, fpvWidth - 16, fpvHeight - 16);
   octx.fillStyle = "#38bdf8";
@@ -713,18 +785,13 @@ function animate() {
     p.rotation.y += (i % 2 === 0 ? 1 : -1) * propSpeed;
   });
 
-  if (isAirborne) {
-    targetAlt = Math.max(1.5, Math.min(26, targetAlt + my * 0.12));
-  } else {
+  if (isAirborne && !isModalOpen) {
+    targetAlt = Math.max(1.2, Math.min(28, targetAlt + my * 0.16));
+    yawAngle += turnRight * 0.04;
+  } else if (!isAirborne) {
     targetAlt = 0.35;
   }
 
-  // دوران الدرون الكامل (Yaw 360°) بالگير الأيمن يمين/يسار
-  if (isAirborne && !isModalOpen) {
-    yawAngle += turnRight * 0.038;
-  }
-
-  // تحريك الدرون في اتجاه مقدمته الحالية + الحركة الجانبية
   if (isAirborne && droneGroup.position.y > 0.9 && !isModalOpen) {
     const forwardX = -Math.sin(yawAngle) * (-mz);
     const forwardZ = -Math.cos(yawAngle) * (-mz);
@@ -742,9 +809,8 @@ function animate() {
   }
 
   const hoverBob = isAirborne ? Math.sin(simTime * 2.4) * 0.05 : 0;
-  droneGroup.position.y += (targetAlt + hoverBob - droneGroup.position.y) * 0.08;
+  droneGroup.position.y += (targetAlt + hoverBob - droneGroup.position.y) * 0.09;
 
-  // تطبيق الدوران الكامل والميلان على مجسم الدرون
   droneGroup.rotation.order = "YXZ";
   droneGroup.rotation.y = yawAngle;
   droneGroup.rotation.x = isAirborne ? THREE.MathUtils.clamp(mz * 0.22, -0.32, 0.32) : 0;
@@ -756,7 +822,6 @@ function animate() {
   document.getElementById("hudSpeed").innerText = speedKmh.toFixed(0) + " km/h";
   document.getElementById("hudYaw").innerText = deg + "°";
 
-  // الكاميرا الرئيسية تتبع موقع واتجاه الدرون
   const camBackX = droneGroup.position.x + Math.sin(yawAngle) * 5.8;
   const camBackZ = droneGroup.position.z + Math.cos(yawAngle) * 5.8;
 
