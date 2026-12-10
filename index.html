@@ -88,7 +88,7 @@
       FPS: <strong id="fps">--</strong>
     </div>
     <div class="badge" id="drone-telemetry">
-      الدرون: ارتفاع <strong id="alt-val">18.0</strong>م | سرعة <strong id="spd-val">0.0</strong>م/ث
+      الدرون: ارتفاع <strong id="alt-val">26.0</strong>م | سرعة <strong id="spd-val">0.0</strong>م/ث
     </div>
     <div class="badge" id="mission-status">الوضع: يدوي</div>
   </div>
@@ -128,18 +128,16 @@
     const hideLoading = () => {
       if (loadingEl) loadingEl.style.display = 'none';
     };
-
-    // أمان إضافي: إخفاء شاشة التحميل بحد أقصى 6 ثوانٍ حتى لو كان الاتصال بطيئاً
     const safetyTimer = setTimeout(hideLoading, 6000);
 
     try {
       const container = document.getElementById('canvas-container');
       const scene = new THREE.Scene();
       scene.background = new THREE.Color(0x87b7e8);
-      scene.fog = new THREE.FogExp2(0x87b7e8, 0.002);
+      scene.fog = new THREE.FogExp2(0x87b7e8, 0.0016);
 
-      const camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.5, 900);
-      camera.position.set(0, 34, 65);
+      const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.5, 1100);
+      camera.position.set(0, 48, 88);
 
       const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
       renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
@@ -151,78 +149,90 @@
       controls.enableDamping = true;
       controls.maxPolarAngle = Math.PI * 0.48;
 
-      scene.add(new THREE.HemisphereLight(0xe0f2fe, 0x334155, 1.25));
-      const dirLight = new THREE.DirectionalLight(0xfffbeb, 1.4);
-      dirLight.position.set(80, 120, 60);
+      scene.add(new THREE.HemisphereLight(0xe0f2fe, 0x334155, 1.3));
+      const dirLight = new THREE.DirectionalLight(0xfffbeb, 1.45);
+      dirLight.position.set(80, 140, 60);
       scene.add(dirLight);
 
-      const CITY_SIZE = 520;
-      const BLOCK_STEP = 52;
-      const ROAD_WIDTH = 14;
+      const CITY_SIZE = 560;
+      const BLOCK_STEP = 56;
+      const ROAD_WIDTH = 16;
       const CAR_COUNT = 400;
 
+      // قاعدة المدينة + شبكة شوارع وأرصفة واضحة
       const ground = new THREE.Mesh(
-        new THREE.PlaneGeometry(CITY_SIZE * 1.4, CITY_SIZE * 1.4),
-        new THREE.MeshLambertMaterial({ color: 0x26292e })
+        new THREE.PlaneGeometry(CITY_SIZE * 1.5, CITY_SIZE * 1.5),
+        new THREE.MeshLambertMaterial({ color: 0x6b7280 }) // لون رمادي واضح للأرصفة والبلوكات
       );
       ground.rotation.x = -Math.PI / 2;
       scene.add(ground);
 
-      const roadLineMat = new THREE.MeshBasicMaterial({ color: 0xeab308 });
+      const asphaltMat = new THREE.MeshLambertMaterial({ color: 0x22262c });
+      const roadLineMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
+      const sidewalkMat = new THREE.MeshLambertMaterial({ color: 0x9ca3af });
+
       const streetAxis = [];
-      for (let p = -208; p <= 208; p += BLOCK_STEP) {
+      for (let p = -224; p <= 224; p += BLOCK_STEP) {
         streetAxis.push(p);
 
-        const roadNS = new THREE.Mesh(
-          new THREE.PlaneGeometry(ROAD_WIDTH, CITY_SIZE),
-          new THREE.MeshLambertMaterial({ color: 0x33373d })
-        );
+        // شارع شمال-جنوب
+        const roadNS = new THREE.Mesh(new THREE.PlaneGeometry(ROAD_WIDTH, CITY_SIZE), asphaltMat);
         roadNS.rotation.x = -Math.PI / 2;
-        roadNS.position.set(p, 0.02, 0);
+        roadNS.position.set(p, 0.04, 0);
         scene.add(roadNS);
 
-        const roadEW = new THREE.Mesh(
-          new THREE.PlaneGeometry(CITY_SIZE, ROAD_WIDTH),
-          new THREE.MeshLambertMaterial({ color: 0x33373d })
-        );
+        // شارع شرق-غرب
+        const roadEW = new THREE.Mesh(new THREE.PlaneGeometry(CITY_SIZE, ROAD_WIDTH), asphaltMat);
         roadEW.rotation.x = -Math.PI / 2;
-        roadEW.position.set(0, 0.02, p);
+        roadEW.position.set(0, 0.05, p);
         scene.add(roadEW);
 
-        const dashNS = new THREE.Mesh(new THREE.PlaneGeometry(0.35, CITY_SIZE), roadLineMat);
-        dashNS.rotation.x = -Math.PI / 2;
-        dashNS.position.set(p, 0.04, 0);
-        scene.add(dashNS);
+        // أرصفة جانبية بارزة لتحديد مسار الشارع بوضوح
+        const curbL = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.22, CITY_SIZE), sidewalkMat);
+        curbL.position.set(p - ROAD_WIDTH / 2 - 0.55, 0.11, 0);
+        scene.add(curbL);
 
-        const dashEW = new THREE.Mesh(new THREE.PlaneGeometry(CITY_SIZE, 0.35), roadLineMat);
-        dashEW.rotation.x = -Math.PI / 2;
-        dashEW.position.set(0, 0.04, p);
-        scene.add(dashEW);
+        const curbR = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.22, CITY_SIZE), sidewalkMat);
+        curbR.position.set(p + ROAD_WIDTH / 2 + 0.55, 0.11, 0);
+        scene.add(curbR);
+
+        // خط وسط متقطع
+        for (let seg = -240; seg <= 240; seg += 16) {
+          const dashNS = new THREE.Mesh(new THREE.PlaneGeometry(0.35, 7), roadLineMat);
+          dashNS.rotation.x = -Math.PI / 2;
+          dashNS.position.set(p, 0.08, seg);
+          scene.add(dashNS);
+
+          const dashEW = new THREE.Mesh(new THREE.PlaneGeometry(7, 0.35), roadLineMat);
+          dashEW.rotation.x = -Math.PI / 2;
+          dashEW.position.set(seg, 0.08, p);
+          scene.add(dashEW);
+        }
       }
 
-      // محطة وقود مبسطة
+      // محطة وقود واضحة
       function buildGasStation(x, z) {
         const group = new THREE.Group();
-        group.position.set(x, 0, z);
+        group.position.set(x, 0.15, z);
 
         const canopy = new THREE.Mesh(
-          new THREE.BoxGeometry(16, 0.7, 10),
+          new THREE.BoxGeometry(16, 0.8, 10),
           new THREE.MeshLambertMaterial({ color: 0x0284c7 })
         );
-        canopy.position.y = 5.2;
+        canopy.position.y = 5.4;
         group.add(canopy);
 
         const sign = new THREE.Mesh(
-          new THREE.BoxGeometry(8, 1.5, 0.5),
+          new THREE.BoxGeometry(9, 1.6, 0.5),
           new THREE.MeshBasicMaterial({ color: 0xfacc15 })
         );
-        sign.position.set(0, 6.3, 4.5);
+        sign.position.set(0, 6.6, 4.5);
         group.add(sign);
 
         const pumpMat = new THREE.MeshLambertMaterial({ color: 0xe2e8f0 });
         [-4, 0, 4].forEach((px) => {
-          const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.8, 5.2, 0.8), pumpMat);
-          pillar.position.set(px, 2.6, 0);
+          const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.8, 5.4, 0.8), pumpMat);
+          pillar.position.set(px, 2.7, 0);
           group.add(pillar);
 
           const pump = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.8, 1.1), new THREE.MeshLambertMaterial({ color: 0xef4444 }));
@@ -232,52 +242,52 @@
 
         scene.add(group);
       }
-      buildGasStation(26, 26);
+      buildGasStation(28, 28);
 
       // عناصر الفحص: حفر، تشققات، مجاري مكسورة، وحوادث الشارع
       const hazards = [];
 
-      function addPothole(x, z, radius = 1.3) {
+      function addPothole(x, z, radius = 1.4) {
         const hole = new THREE.Mesh(
           new THREE.CircleGeometry(radius, 14),
           new THREE.MeshBasicMaterial({ color: 0x090a0c })
         );
         hole.rotation.x = -Math.PI / 2;
-        hole.position.set(x, 0.07, z);
+        hole.position.set(x, 0.1, z);
         scene.add(hole);
         hazards.push({ id: `p-${x}-${z}`, type: 'حفرة أسفلت', severity: 'متوسطة', pos: new THREE.Vector3(x, 0, z), level: 'warn' });
       }
 
-      function addCrack(x, z, len = 5.5, angle = 0.4) {
+      function addCrack(x, z, len = 6.0, angle = 0.35) {
         const crack = new THREE.Mesh(
-          new THREE.PlaneGeometry(0.28, len),
-          new THREE.MeshBasicMaterial({ color: 0x111317 })
+          new THREE.PlaneGeometry(0.32, len),
+          new THREE.MeshBasicMaterial({ color: 0x090a0c })
         );
         crack.rotation.x = -Math.PI / 2;
         crack.rotation.z = angle;
-        crack.position.set(x, 0.065, z);
+        crack.position.set(x, 0.095, z);
         scene.add(crack);
         hazards.push({ id: `c-${x}-${z}`, type: 'تشقق طولي بالطريق', severity: 'خفيفة/متوسطة', pos: new THREE.Vector3(x, 0, z), level: 'warn' });
       }
 
       function addBrokenManhole(x, z) {
         const group = new THREE.Group();
-        group.position.set(x, 0.08, z);
+        group.position.set(x, 0.11, z);
 
-        const pit = new THREE.Mesh(new THREE.CircleGeometry(1.15, 16), new THREE.MeshBasicMaterial({ color: 0x050507 }));
+        const pit = new THREE.Mesh(new THREE.CircleGeometry(1.2, 16), new THREE.MeshBasicMaterial({ color: 0x050507 }));
         pit.rotation.x = -Math.PI / 2;
         group.add(pit);
 
         const spill = new THREE.Mesh(
-          new THREE.CircleGeometry(2.6, 16),
-          new THREE.MeshBasicMaterial({ color: 0x0ea5e9, transparent: true, opacity: 0.45 })
+          new THREE.CircleGeometry(2.8, 16),
+          new THREE.MeshBasicMaterial({ color: 0x0ea5e9, transparent: true, opacity: 0.5 })
         );
         spill.rotation.x = -Math.PI / 2;
         spill.position.y = -0.01;
         group.add(spill);
 
-        const lid = new THREE.Mesh(new THREE.CylinderGeometry(1.0, 1.0, 0.14, 14), new THREE.MeshLambertMaterial({ color: 0x475569 }));
-        lid.position.set(1.1, 0.12, 0.7);
+        const lid = new THREE.Mesh(new THREE.CylinderGeometry(1.0, 1.0, 0.16, 14), new THREE.MeshLambertMaterial({ color: 0x475569 }));
+        lid.position.set(1.2, 0.14, 0.8);
         lid.rotation.z = 0.35;
         group.add(lid);
 
@@ -287,27 +297,27 @@
 
       function addAccidentScene(x, z, carTemplate) {
         const group = new THREE.Group();
-        group.position.set(x, 0.08, z);
+        group.position.set(x, 0.12, z);
 
         const c1 = carTemplate
           ? carTemplate.clone()
-          : new THREE.Mesh(new THREE.BoxGeometry(2.1, 1.3, 4.2), new THREE.MeshLambertMaterial({ color: 0xef4444 }));
+          : new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.3, 4.2), new THREE.MeshLambertMaterial({ color: 0xef4444 }));
         c1.position.set(-1.3, 0, -0.8);
         c1.rotation.y = 0.45;
         group.add(c1);
 
         const c2 = carTemplate
           ? carTemplate.clone()
-          : new THREE.Mesh(new THREE.BoxGeometry(2.1, 1.3, 4.2), new THREE.MeshLambertMaterial({ color: 0xf8fafc }));
+          : new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.3, 4.2), new THREE.MeshLambertMaterial({ color: 0xf8fafc }));
         c2.position.set(1.5, 0, 1.4);
         c2.rotation.y = -1.1;
         group.add(c2);
 
-        const coneGeo = new THREE.ConeGeometry(0.32, 0.85, 10);
+        const coneGeo = new THREE.ConeGeometry(0.35, 0.9, 10);
         const coneMat = new THREE.MeshBasicMaterial({ color: 0xf97316 });
         [[-3.2, -2.2], [3.2, 2.8], [-2.5, 2.6]].forEach(([cx, cz]) => {
           const cone = new THREE.Mesh(coneGeo, coneMat);
-          cone.position.set(cx, 0.42, cz);
+          cone.position.set(cx, 0.45, cz);
           group.add(cone);
         });
 
@@ -315,7 +325,6 @@
         hazards.push({ id: `a-${x}-${z}`, type: 'حادث مروري متوقف', severity: 'حرج', pos: new THREE.Vector3(x, 0, z), level: 'danger' });
       }
 
-      // تحميل ملفات الـ GLB من مجلد ./assets/ مع مهلة زمنية لكل ملف حتى لا يعلق
       const loader = new GLTFLoader();
       function loadGLB(path, timeoutMs = 3500) {
         return new Promise((resolve) => {
@@ -373,7 +382,7 @@
 
       loadStatus.textContent = 'توزيع المباني والسيارات والمشاة...';
 
-      // توزيع المباني
+      // توزيع المباني على البلوكات بقياس معتدل حتى لا تغطي الشوارع
       const buildings = [b1Model, b2Model, bBig1Model, bBig2Model].filter(Boolean);
       const blockCenters = [];
       for (let i = 0; i < streetAxis.length - 1; i++) {
@@ -386,12 +395,12 @@
       }
 
       blockCenters.forEach((b, idx) => {
-        if (Math.abs(b.x - 26) < 18 && Math.abs(b.z - 26) < 18) return;
+        if (Math.abs(b.x - 28) < 20 && Math.abs(b.z - 28) < 20) return;
         const template = buildings.length > 0 ? buildings[idx % buildings.length] : null;
         const mesh = template
           ? template.clone()
           : new THREE.Mesh(
-              new THREE.BoxGeometry(16, 12 + (idx % 4) * 5, 16),
+              new THREE.BoxGeometry(16, 10 + (idx % 4) * 4, 16),
               new THREE.MeshLambertMaterial({ color: idx % 2 === 0 ? 0x64748b : 0x475569 })
             );
 
@@ -400,25 +409,26 @@
           const size = new THREE.Vector3();
           box.getSize(size);
           const maxDim = Math.max(size.x, size.z, 1);
-          const scale = 15 / maxDim;
+          const targetWidth = template === bBig1Model || template === bBig2Model ? 22 : 16;
+          const scale = targetWidth / maxDim;
           mesh.scale.setScalar(scale);
           const newBox = new THREE.Box3().setFromObject(mesh);
-          mesh.position.set(b.x, -newBox.min.y, b.z);
+          mesh.position.set(b.x, 0.15 - newBox.min.y, b.z);
         } else {
-          mesh.position.set(b.x, 6, b.z);
+          mesh.position.set(b.x, 5, b.z);
         }
         mesh.rotation.y = (idx % 4) * (Math.PI / 2);
         scene.add(mesh);
       });
 
-      // توزيع إشارات المرور
+      // إشارات المرور على التقاطعات
       if (trafficLightModel) {
         streetAxis.slice(1, -1).forEach((x, ix) => {
           streetAxis.slice(1, -1).forEach((z, iz) => {
             if ((ix + iz) % 2 === 0) {
               const tl = trafficLightModel.clone();
               tl.scale.setScalar(2.4);
-              tl.position.set(x + ROAD_WIDTH * 0.55, 0, z + ROAD_WIDTH * 0.55);
+              tl.position.set(x + ROAD_WIDTH * 0.58, 0.15, z + ROAD_WIDTH * 0.58);
               scene.add(tl);
             }
           });
@@ -426,15 +436,15 @@
       }
 
       // إضافة الحفر والتشققات والمجاري المكسورة وحوادث الشارع
-      addPothole(-104, 3);
-      addPothole(52, -106, 1.6);
-      addPothole(156, 102, 1.2);
-      addCrack(-52, 78, 6.5, 0.35);
-      addCrack(104, -52, 5.0, -0.5);
-      addBrokenManhole(-156, -104);
-      addBrokenManhole(0, 156);
-      addAccidentScene(104, 2, carModel);
-      addAccidentScene(-104, -154, carModel);
+      addPothole(-112, 3);
+      addPothole(56, -112, 1.6);
+      addPothole(168, 112, 1.3);
+      addCrack(-56, 84, 6.5, 0.35);
+      addCrack(112, -56, 5.0, -0.5);
+      addBrokenManhole(-168, -112);
+      addBrokenManhole(0, 168);
+      addAccidentScene(112, 2, carModel);
+      addAccidentScene(-112, -168, carModel);
 
       // 6 أطقم ملابس كاجوال مطابقة للصور (للرجال والنساء)
       const CASUAL_OUTFITS = [
@@ -481,7 +491,7 @@
         });
       }
 
-      // توزيع المشاة (رجال ونساء بملابس متنوعة)
+      // المشاة على الأرصفة
       const pedestrians = [];
       for (let p = 0; p < 48; p++) {
         const axisX = streetAxis[p % streetAxis.length];
@@ -499,9 +509,9 @@
           const h = Math.max(box.max.y - box.min.y, 0.5);
           const s = 1.75 / h;
           person.scale.setScalar(s);
-          person.position.set(axisX + ROAD_WIDTH * 0.62, -box.min.y * s, baseZ);
+          person.position.set(axisX + ROAD_WIDTH * 0.58, 0.2 - box.min.y * s, baseZ);
         } else {
-          person.position.set(axisX + ROAD_WIDTH * 0.62, 0.9, baseZ);
+          person.position.set(axisX + ROAD_WIDTH * 0.58, 1.0, baseZ);
         }
         scene.add(person);
         pedestrians.push({ mesh: person, startZ: baseZ, dir: p % 2 === 0 ? 1 : -1, speed: 1.4 + (p % 3) * 0.4 });
@@ -511,7 +521,7 @@
       let carGeo = new THREE.BoxGeometry(2.0, 1.2, 4.0);
       let carMat = new THREE.MeshLambertMaterial({ color: 0x38bdf8 });
       let carScale = 1;
-      let carYOffset = 0.6;
+      let carYOffset = 0.65;
 
       if (carModel) {
         let foundMesh = null;
@@ -523,8 +533,8 @@
           carMat = Array.isArray(foundMesh.material) ? foundMesh.material[0] : foundMesh.material;
           const box = new THREE.Box3().setFromBufferAttribute(carGeo.attributes.position);
           const len = Math.max(box.max.z - box.min.z, 0.5);
-          carScale = 4.0 / len;
-          carYOffset = -box.min.y * carScale;
+          carScale = 4.2 / len;
+          carYOffset = 0.12 - box.min.y * carScale;
         }
       }
 
@@ -536,32 +546,32 @@
       for (let i = 0; i < CAR_COUNT; i++) {
         const horizontal = i % 2 === 0;
         const laneLine = streetAxis[i % streetAxis.length];
-        const laneOffset = ((i % 4) - 1.5) * 2.6;
-        const posAlong = ((i * 29.7) % CITY_SIZE) - CITY_SIZE / 2;
+        const laneOffset = ((i % 4) - 1.5) * 3.0;
+        const posAlong = ((i * 31.3) % CITY_SIZE) - CITY_SIZE / 2;
         const speed = 11 + (i % 7) * 2.2;
         const dir = (Math.floor(i / streetAxis.length) % 2 === 0) ? 1 : -1;
 
         cars.push({ horizontal, lane: laneLine + laneOffset, pos: posAlong, speed, dir });
       }
 
-      // الدرون
+      // الدرون في موقع واضح فوق شارع رئيسي
       const drone = droneModel
         ? droneModel.clone()
         : new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.5, 2.2), new THREE.MeshLambertMaterial({ color: 0xf97316 }));
       if (droneModel) {
         const box = new THREE.Box3().setFromObject(drone);
         const maxD = Math.max(box.max.x - box.min.x, box.max.z - box.min.z, 0.5);
-        drone.scale.setScalar(2.6 / maxD);
+        drone.scale.setScalar(2.8 / maxD);
       }
-      drone.position.set(0, 18, 25);
+      drone.position.set(0, 26, 35);
       scene.add(drone);
 
       // مهام طيران تلقائي (عمليتان متسلسلتان)
       const autoWaypoints = [
-        { label: 'مهمة 1: فحص حفرة وتشققات الطريق', x: -104, y: 13, z: 3, holdTime: 2.0 },
-        { label: 'مهمة 1: تفقد منهول المجاري المكسور', x: -156, y: 12, z: -104, holdTime: 2.0 },
-        { label: 'مهمة 2: معاينة حادث مروري متوقف', x: 104, y: 12, z: 2, holdTime: 2.5 },
-        { label: 'مهمة 2: تفقد الحادث الثاني والعودة', x: 0, y: 20, z: 25, holdTime: 1.5 }
+        { label: 'مهمة 1: فحص حفرة وتشققات الطريق', x: -112, y: 15, z: 3, holdTime: 2.0 },
+        { label: 'مهمة 1: تفقد منهول المجاري المكسور', x: -168, y: 14, z: -112, holdTime: 2.0 },
+        { label: 'مهمة 2: معاينة حادث مروري متوقف', x: 112, y: 14, z: 2, holdTime: 2.5 },
+        { label: 'مهمة 2: تفقد الحادث الثاني والعودة', x: 0, y: 26, z: 35, holdTime: 1.5 }
       ];
 
       let wpIndex = 0;
@@ -623,7 +633,6 @@
         renderer.setSize(window.innerWidth, window.innerHeight);
       });
 
-      // إخفاء شاشة التحميل مباشرة بعد جاهزية المشهد
       clearTimeout(safetyTimer);
       hideLoading();
 
@@ -640,12 +649,12 @@
       function renderDetectionsBox() {
         const nearby = hazards
           .map((h) => ({ ...h, dist: Math.hypot(h.pos.x - drone.position.x, h.pos.z - drone.position.z) }))
-          .filter((h) => h.dist < 65 || loggedHazards.has(h.id))
+          .filter((h) => h.dist < 75 || loggedHazards.has(h.id))
           .sort((a, b) => a.dist - b.dist)
           .slice(0, 5);
 
         if (nearby.length === 0) {
-          detListEl.innerHTML = '<div class="alert-item">لا توجد أضرار ضمن 65م — فعّل الطيران التلقائي أو حرّك الدرون.</div>';
+          detListEl.innerHTML = '<div class="alert-item">لا توجد أضرار ضمن 75م — فعّل الطيران التلقائي أو حرّك الدرون.</div>';
         } else {
           detListEl.innerHTML = nearby
             .map((item) => {
@@ -674,7 +683,7 @@
         }
 
         let vx = 0, vz = 0, vy = 0;
-        const flySpeed = 24;
+        const flySpeed = 26;
 
         if (autoScan) {
           const wp = autoWaypoints[wpIndex];
@@ -684,7 +693,7 @@
           const dist3D = Math.hypot(dx, dy, dz);
 
           if (dist3D > 2.2) {
-            const stepSpeed = 26;
+            const stepSpeed = 28;
             vx = (dx / dist3D) * stepSpeed;
             vy = (dy / dist3D) * stepSpeed;
             vz = (dz / dist3D) * stepSpeed;
@@ -692,7 +701,7 @@
             holdTimer += dt;
             missionStatusEl.textContent = `جاري الفحص... (${wp.label})`;
             hazards.forEach((h) => {
-              if (Math.hypot(h.pos.x - drone.position.x, h.pos.z - drone.position.z) < 25) {
+              if (Math.hypot(h.pos.x - drone.position.x, h.pos.z - drone.position.z) < 28) {
                 loggedHazards.add(h.id);
               }
             });
@@ -714,13 +723,13 @@
           if (moveState.back) vz += flySpeed;
           if (moveState.left) vx -= flySpeed;
           if (moveState.right) vx += flySpeed;
-          if (moveState.up) vy += 12;
-          if (moveState.down) vy -= 12;
+          if (moveState.up) vy += 14;
+          if (moveState.down) vy -= 14;
         }
 
-        drone.position.x = THREE.MathUtils.clamp(drone.position.x + vx * dt, -240, 240);
-        drone.position.z = THREE.MathUtils.clamp(drone.position.z + vz * dt, -240, 240);
-        drone.position.y = THREE.MathUtils.clamp(drone.position.y + vy * dt, 4, 75);
+        drone.position.x = THREE.MathUtils.clamp(drone.position.x + vx * dt, -250, 250);
+        drone.position.z = THREE.MathUtils.clamp(drone.position.z + vz * dt, -250, 250);
+        drone.position.y = THREE.MathUtils.clamp(drone.position.y + vy * dt, 5, 90);
 
         const speedNow = Math.hypot(vx, vz);
         if (speedNow > 0.4) drone.rotation.y = Math.atan2(vx, vz);
@@ -729,7 +738,7 @@
         spdEl.textContent = speedNow.toFixed(1);
 
         if (followDrone) {
-          const desiredCam = new THREE.Vector3(drone.position.x, drone.position.y + 12, drone.position.z + 24);
+          const desiredCam = new THREE.Vector3(drone.position.x, drone.position.y + 18, drone.position.z + 34);
           camera.position.lerp(desiredCam, 0.08);
           controls.target.lerp(drone.position, 0.12);
         }
