@@ -1,813 +1,367 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>محاكي درون فحص المدينة - بغداد | FAP</title>
-  <style>
-    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
-    html, body {
-      margin: 0; padding: 0; width: 100%; height: 100%;
-      overflow: hidden; background: #0b1220; font-family: system-ui, -apple-system, sans-serif; color: #f8fafc;
-    }
-    #canvas-container { position: fixed; inset: 0; width: 100%; height: 100%; }
-
-    .hud-top {
-      position: fixed; top: 10px; right: 10px; left: 10px; z-index: 20;
-      display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; align-items: center;
-      pointer-events: none;
-    }
-    .badge {
-      pointer-events: auto;
-      background: rgba(15, 23, 42, 0.85); backdrop-filter: blur(8px);
-      border: 1px solid rgba(148, 163, 184, 0.25); border-radius: 12px;
-      padding: 8px 12px; font-size: 12px; line-height: 1.5;
-    }
-    .badge strong { color: #38bdf8; }
-
-    .alert-box {
-      position: fixed; top: 72px; right: 10px; z-index: 20; width: 280px; max-width: calc(100vw - 20px);
-      background: rgba(15, 23, 42, 0.88); backdrop-filter: blur(8px);
-      border: 1px solid rgba(251, 191, 36, 0.35); border-radius: 12px; padding: 10px;
-      font-size: 12px; max-height: 42vh; overflow-y: auto;
-    }
-    .alert-title { font-weight: 700; color: #fbbf24; margin-bottom: 6px; }
-    .alert-item {
-      padding: 6px 8px; margin-bottom: 5px; border-radius: 8px;
-      background: rgba(30, 41, 59, 0.92); border-right: 3px solid #38bdf8;
-    }
-    .alert-item.danger { border-right-color: #ef4444; }
-    .alert-item.warn { border-right-color: #f59e0b; }
-
-    .controls {
-      position: fixed; bottom: 14px; left: 14px; right: 14px; z-index: 20;
-      display: flex; justify-content: space-between; align-items: flex-end; gap: 10px;
-      pointer-events: none;
-    }
-    .pad {
-      pointer-events: auto; display: grid; grid-template-columns: repeat(3, 52px); gap: 6px;
-    }
-    .btn {
-      background: rgba(15, 23, 42, 0.88); color: #f8fafc;
-      border: 1px solid rgba(148, 163, 184, 0.35); border-radius: 12px;
-      padding: 10px; font-size: 13px; font-weight: 700; cursor: pointer;
-      touch-action: manipulation;
-    }
-    .btn:active { background: #0284c7; transform: scale(0.97); }
-    .actions {
-      pointer-events: auto; display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; max-width: 62%;
-    }
-    #loading {
-      position: fixed; inset: 0; z-index: 50; background: #090d16;
-      display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 10px;
-      font-size: 15px; text-align: center; padding: 20px;
-    }
-  </style>
-
-  <script type="importmap">
-    {
-      "imports": {
-        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
-        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
-      }
-    }
-  </script>
+<meta charset="utf-8">
+<title>محاكي درون فحص المدينة - بغداد | FAP</title>
+<meta name="claude:search" content="محاكي طيران درون ثلاثي الأبعاد فوق مدينة بغداد بإضاءة وضباب غباري وظلال واقعية. تحلق بالدرون يدوياً أو تلقائياً لرصد الحفر والتشققات وأغطية المجاري والحوادث على الرادار. يشبه ألعاب محاكاة المدن والطيران.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--glass:rgba(16,22,26,.66);--ink:#f3ead7;--dim:#b9ae98;--amber:#f2a93b;--teal:#3fd0c0;--red:#ff4d4d;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root{--glass:rgba(10,14,17,.72)}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;touch-action:none}
+html,body{height:100%;margin:0;overflow:hidden;background:#cdb995;font-family:Tajawal,Tahoma,sans-serif;color:var(--ink)}
+canvas#gl{position:fixed;inset:0;width:100%;height:100%;display:block}
+.p{background:var(--glass);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.12);border-radius:12px}
+#L{position:fixed;inset:0;z-index:9;background:#1b1712;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;font-size:18px;transition:opacity .6s}
+#L small{color:var(--dim)}
+#top{position:fixed;top:calc(env(safe-area-inset-top,0px) + 8px);right:8px;left:8px;padding:8px 12px;display:flex;gap:14px;align-items:center;flex-wrap:wrap;font-size:14px}
+#top b.t{color:var(--amber);font-size:16px;margin-inline-end:auto}
+#side{position:fixed;top:calc(env(safe-area-inset-top,0px) + 56px);left:8px;width:150px;padding:8px;font-size:12px;direction:rtl}
+#rd{width:100%;aspect-ratio:1;display:block;border-radius:50%;background:rgba(0,0,0,.35)}
+#cnt{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:8px 0 4px}
+#cnt span{display:flex;align-items:center;gap:5px}
+#cnt i{width:9px;height:9px;border-radius:50%;display:inline-block}
+#log{list-style:none;margin:0;padding:0;color:var(--dim);line-height:1.5;min-height:54px}
+#tel{position:fixed;top:calc(env(safe-area-inset-top,0px) + 56px);right:8px;padding:8px 12px;font-size:14px;max-width:calc(100% - 180px)}
+#tel b{color:var(--teal)}
+#hint{position:fixed;right:8px;top:calc(env(safe-area-inset-top,0px) + 112px);max-width:calc(100% - 180px);font-size:12px;color:var(--ink);text-shadow:0 1px 3px #000;line-height:1.5}
+.pad{position:fixed;bottom:calc(env(safe-area-inset-bottom,0px) + 14px);display:grid;gap:6px;direction:ltr}
+#pl{left:12px;grid-template-columns:repeat(3,54px)}
+#pr{right:12px;grid-template-columns:repeat(2,64px)}
+.pad button{height:54px;border:1px solid rgba(255,255,255,.18);border-radius:12px;background:var(--glass);color:var(--ink);font:700 14px Tajawal,sans-serif;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.pad button:active,.pad button.on{background:var(--amber);color:#1b1712}
+.pad button:focus-visible{outline:2px solid var(--teal)}
+#pr button{height:60px;font-size:13px}
+@media (max-height:480px){#hint{display:none}.pad button{height:44px}}
+@media (hover:hover) and (min-width:900px){#hint{font-size:13px}}
+</style>
 </head>
 <body>
-  <div id="loading">
-    <div>جاري تحميل أصول مدينة بغداد والدرون...</div>
-    <div id="load-status" style="font-size: 12px; color: #94a3b8;">تهيئة المشهد ثلاثي الأبعاد</div>
-  </div>
+<div id="L"><div>جاري تحميل أصول مدينة بغداد والدرون…</div><small id="lsub">تهيئة المشهد ثلاثي الأبعاد</small></div>
+<header id="top" class="p"><b class="t">محاكي درون بغداد (FAP)</b><span>السيارات: <b>400</b></span><span>FPS: <b id="fps">--</b></span></header>
+<div id="tel" class="p">الدرون: ارتفاع <b id="alt">0</b> م | سرعة <b id="spd">0</b> م/ث | الوضع: <b id="mode">يدوي</b></div>
+<div id="hint">حلّق بالدرون أو فعّل الطيران التلقائي لرصد الأضرار والحوادث. الكيبورد: WASD حركة، Q/E دوران، Space/Shift صعود/هبوط، C كاميرا، T تلقائي.</div>
+<aside id="side" class="p"><canvas id="rd" width="280" height="280"></canvas>
+<div id="cnt"></div><ul id="log"><li>رادار الفحص الذكي جاهز</li></ul></aside>
+<div class="pad" id="pl">
+<button data-k="yl" aria-label="دوران يسار">⟲</button><button data-k="f" aria-label="أمام">▲</button><button data-k="yr" aria-label="دوران يمين">⟳</button>
+<button data-k="l" aria-label="يسار">◄</button><button data-k="b" aria-label="خلف">▼</button><button data-k="r" aria-label="يمين">►</button>
+</div>
+<div class="pad" id="pr">
+<button data-k="u">⬆ صعود</button><button data-k="d">⬇ هبوط</button>
+<button id="bc">📷 الكاميرا</button><button id="ba">🛸 تلقائي</button>
+</div>
 
-  <div id="canvas-container"></div>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.128.0/examples/jsm/"
+  }
+}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
-  <div class="hud-top">
-    <div class="badge">
-      <strong>محاكي درون بغداد (FAP)</strong> |
-      السيارات: <strong id="car-count">400</strong> |
-      FPS: <strong id="fps">--</strong>
-    </div>
-    <div class="badge" id="drone-telemetry">
-      الدرون: ارتفاع <strong id="alt-val">26.0</strong>م | سرعة <strong id="spd-val">0.0</strong>م/ث
-    </div>
-    <div class="badge" id="mission-status">الوضع: يدوي</div>
-  </div>
+const T=THREE;let seed=11;const rnd=()=>(seed=seed*16807%2147483647)/2147483647,R=(a,b)=>a+rnd()*(b-a);
+const ren=new T.WebGLRenderer({antialias:true,canvas:undefined});ren.domElement.id="gl";document.body.prepend(ren.domElement);
+ren.setPixelRatio(Math.min(devicePixelRatio,2));ren.shadowMap.enabled=true;ren.shadowMap.type=T.PCFSoftShadowMap;
+ren.toneMapping=T.ACESFilmicToneMapping;ren.toneMappingExposure=.95;ren.outputEncoding=T.sRGBEncoding;
+const sc=new T.Scene(),HAZE=0xdcc7a1;sc.fog=new T.FogExp2(HAZE,.0021);
+const cam=new T.PerspectiveCamera(65,1,.5,3000);
+function rs(){ren.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}addEventListener("resize",rs);rs();
 
-  <div class="alert-box">
-    <div class="alert-title">رادار الفحص الذكي (حفر • تشققات • مجاري • حوادث)</div>
-    <div id="detection-list">
-      <div class="alert-item">حلق بالدرون أو فعّل الطيران التلقائي لرصد الأضرار والحوادث تلقائياً.</div>
-    </div>
-  </div>
+// sky + sun
+const SUN=new T.Vector3(.55,.5,.35).normalize();
+sc.add(new T.Mesh(new T.SphereGeometry(1500,32,16),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,fog:false,
+uniforms:{},vertexShader:"varying vec3 p;void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
+fragmentShader:"varying vec3 p;void main(){float h=clamp(normalize(p).y,0.,1.);vec3 hz=vec3(.86,.78,.63),top=vec3(.26,.46,.72);vec3 c=mix(hz,top,pow(h,.45));gl_FragColor=vec4(c,1.);}"})));
+const sunM=new T.Mesh(new T.SphereGeometry(50,16,8),new T.MeshBasicMaterial({color:0xfff3cf,fog:false}));sunM.position.copy(SUN).multiplyScalar(1300);sc.add(sunM);
+sc.add(new T.HemisphereLight(0xbcd3ee,0x8c7b60,.75));
+const sun=new T.DirectionalLight(0xfff0d2,2.3);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-.0004;
+const sc2=sun.shadow.camera;sc2.left=sc2.bottom=-130;sc2.right=sc2.top=130;sc2.near=10;sc2.far=700;sc.add(sun,sun.target);
 
-  <div class="controls">
-    <div class="pad">
-      <div></div>
-      <button class="btn" data-move="forward">▲ أمام</button>
-      <div></div>
-      <button class="btn" data-move="left">◄ يسار</button>
-      <button class="btn" data-move="back">▼ خلف</button>
-      <button class="btn" data-move="right">► يمين</button>
-    </div>
+// textures
+function cv(w,h,f,rep){const c=document.createElement("canvas");c.width=w;c.height=h;f(c.getContext("2d"),w,h);const t=new T.CanvasTexture(c);t.wrapS=t.wrapT=T.RepeatWrapping;t.encoding=T.sRGBEncoding;t.anisotropy=8;if(rep)t.repeat.set(...rep);return t}
+function nz(g,w,h,n,a){for(let i=0;i<n;i++){const v=rnd()*255|0;g.fillStyle=`rgba(${v},${v},${v},${a})`;g.fillRect(rnd()*w,rnd()*h,1+rnd()*2,1+rnd()*2)}}
+const asph=(mark)=>cv(256,256,(g,w,h)=>{g.fillStyle="#3b3c3e";g.fillRect(0,0,w,h);nz(g,w,h,5000,.12);
+for(let i=0;i<6;i++){g.fillStyle="rgba(20,20,20,.25)";g.fillRect(0,R(10,h-10),w,R(2,6))}
+if(mark){g.fillStyle="#e8e2cf";for(let x=0;x<w;x+=128)g.fillRect(x,h/2-2,64,4);g.fillStyle="#cfc7ad";g.fillRect(0,6,w,3);g.fillRect(0,h-9,w,3)}});
+const sand=cv(256,256,(g,w,h)=>{g.fillStyle="#b3a283";g.fillRect(0,0,w,h);nz(g,w,h,9000,.1)},[160,160]);
+const FT=[["#cfbd9b","#a9916a"],["#b9b3a6","#8f8a7e"],["#c9a577","#9b7d52"],["#d8cfc0","#a6a090"]].map(([a,b])=>cv(128,128,(g,w,h)=>{g.fillStyle=a;g.fillRect(0,0,w,h);nz(g,w,h,1500,.09);
+for(let r=0;r<2;r++)for(let c=0;c<2;c++){const x=10+c*60,y=12+r*58;g.fillStyle=b;g.fillRect(x-3,y-3,46,46);const gr=g.createLinearGradient(x,y,x+40,y+40);gr.addColorStop(0,"#6f8696");gr.addColorStop(.5,"#a9bccb");gr.addColorStop(1,"#3d4c58");g.fillStyle=gr;g.fillRect(x,y,40,40);g.fillStyle="rgba(0,0,0,.35)";g.fillRect(x+19,y,2,40)}
+g.fillStyle="rgba(0,0,0,.15)";g.fillRect(0,h-5,w,5)}));
 
-    <div class="actions">
-      <button class="btn" id="btn-up">⬆ صعود</button>
-      <button class="btn" id="btn-down">⬇ هبوط</button>
-      <button class="btn" id="btn-cam">📷 تبديل الكاميرا</button>
-      <button class="btn" id="btn-auto">🛸 طيران تلقائي (مهمتين)</button>
-    </div>
-  </div>
+// ground & roads
+const gnd=new T.Mesh(new T.PlaneGeometry(3400,3400).rotateX(-Math.PI/2),new T.MeshStandardMaterial({map:sand,roughness:1}));gnd.receiveShadow=true;sc.add(gnd);
+const P=74,N=4,EXT=330;
+const rm=new T.MeshStandardMaterial({map:asph(true),roughness:.9}),im=new T.MeshStandardMaterial({map:asph(false),roughness:.9});rm.map.repeat.set(EXT*2/32,1);
+for(let k=-N;k<=N;k++){for(const a of[0,1]){const m=new T.Mesh(new T.PlaneGeometry(EXT*2,14).rotateX(-Math.PI/2),rm);m.position.set(a?k*P:0,.02+a*.005,a?0:k*P);if(a)m.rotation.y=Math.PI/2;m.receiveShadow=true;sc.add(m)}
+for(let j=-N;j<=N;j++){const m=new T.Mesh(new T.PlaneGeometry(14,14).rotateX(-Math.PI/2),im);m.position.set(k*P,.04,j*P);m.receiveShadow=true;sc.add(m)}}
 
-  <script type="module">
-    import * as THREE from 'three';
-    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+// helper for GLB loading & scaling
+const gltfLoader = new GLTFLoader();
+function loadGLB(url){
+  return new Promise((resolve)=>{
+    gltfLoader.load(url, (g)=>resolve(g.scene), undefined, ()=>resolve(null));
+  });
+}
+function fitObj(obj, targetMaxDim, axis='max'){
+  const box = new T.Box3().setFromObject(obj);
+  const sz = new T.Vector3();
+  box.getSize(sz);
+  const ref = axis==='y' ? Math.max(sz.y,.01) : axis==='xz' ? Math.max(sz.x,sz.z,.01) : Math.max(sz.x,sz.y,sz.z,.01);
+  const s = targetMaxDim / ref;
+  obj.scale.setScalar(s);
+  const b2 = new T.Box3().setFromObject(obj);
+  return { scale: s, minY: b2.min.y };
+}
 
-    const loadingEl = document.getElementById('loading');
-    const loadStatus = document.getElementById('load-status');
-    const hideLoading = () => {
-      if (loadingEl) loadingEl.style.display = 'none';
-    };
-    const safetyTimer = setTimeout(hideLoading, 6000);
+const [
+  glbDrone, glbCar, glbB1, glbB2, glbBBig1, glbBBig2, glbMan, glbWoman, glbTraffic
+] = await Promise.all([
+  loadGLB('./assets/drone.glb'),
+  loadGLB('./assets/car.glb'),
+  loadGLB('./assets/building1.glb'),
+  loadGLB('./assets/building2.glb'),
+  loadGLB('./assets/building_big1.glb'),
+  loadGLB('./assets/building_big2.glb'),
+  loadGLB('./assets/person_man.glb'),
+  loadGLB('./assets/person_woman.glb'),
+  loadGLB('./assets/traffic_light.glb')
+]);
 
-    // دالة موحدة لضبط مقياس أي مجسم حسب أكبر بُعد أفقي أو رأسي
-    function fitModelToSize(obj, targetSize, axisMode = 'xz') {
-      const box = new THREE.Box3().setFromObject(obj);
-      const size = new THREE.Vector3();
-      box.getSize(size);
+const importedBuildings = [glbB1, glbB2, glbBBig1, glbBBig2].filter(Boolean);
 
-      let refDim = 1;
-      if (axisMode === 'y') {
-        refDim = Math.max(size.y, 0.001);
-      } else if (axisMode === 'max') {
-        refDim = Math.max(size.x, size.y, size.z, 0.001);
-      } else {
-        refDim = Math.max(size.x, size.z, 0.001);
+// blocks & buildings (مع دمج مجسمات المباني المرفوعة وقياسها المناسب)
+const bl=[],slabM=new T.MeshStandardMaterial({color:0xa9a396,roughness:.95}),roofM=new T.MeshStandardMaterial({color:0x7d7970,roughness:.95}),tankM=new T.MeshStandardMaterial({color:0xcfd3d6,roughness:.5,metalness:.4});
+for(let i=-N;i<N;i++)for(let j=-N;j<N;j++){const bx=(i+.5)*P,bz=(j+.5)*P;
+const s=new T.Mesh(new T.BoxGeometry(60,.3,60),slabM);s.position.set(bx,.15,bz);s.receiveShadow=true;sc.add(s);
+const mosque=(i+j*3+20)%13===0;
+for(const[ox,oz]of[[-15,-15],[15,-15],[-15,15],[15,15]]){
+if(mosque&&ox<0&&oz<0){const d=new T.Mesh(new T.SphereGeometry(9,24,12,0,7,0,1.7),new T.MeshStandardMaterial({color:0x1f9d98,roughness:.3,metalness:.5,side:T.DoubleSide}));d.position.set(bx,15,bz);d.castShadow=true;sc.add(d);
+const b=new T.Mesh(new T.CylinderGeometry(9.5,9.5,15,24),new T.MeshStandardMaterial({color:0xd9c79d,roughness:.8}));b.position.set(bx,7.8,bz);b.castShadow=b.receiveShadow=true;sc.add(b);
+for(const m of[[-14,-14],[14,14]]){const mn=new T.Mesh(new T.CylinderGeometry(1.1,1.5,38,12),new T.MeshStandardMaterial({color:0xcdb98f,roughness:.8}));mn.position.set(bx+m[0],19,bz+m[1]);mn.castShadow=true;sc.add(mn);
+const tp=new T.Mesh(new T.ConeGeometry(1.6,5,12),new T.MeshStandardMaterial({color:0x1f9d98,metalness:.5,roughness:.3}));tp.position.set(bx+m[0],40.5,bz+m[1]);sc.add(tp)}continue}
+if(mosque||rnd()<.08)continue;
+const w=R(20,27),d=R(20,27),dc=Math.hypot(bx,bz),h=Math.max(8,R(9,24)+Math.max(0,60-dc/5)*rnd()*.8);
+if(importedBuildings.length>0 && rnd()<.65){
+  const tpl=importedBuildings[(Math.abs(i*7+j))%importedBuildings.length];
+  const gm=tpl.clone();
+  const isBig=(tpl===glbBBig1||tpl===glbBBig2);
+  const f=fitObj(gm, isBig?22:17, 'xz');
+  gm.position.set(bx+ox, .3-f.minY, bz+oz);
+  gm.rotation.y=(rnd()*4|0)*Math.PI/2;
+  gm.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});
+  sc.add(gm);
+  bl.push({x:bx+ox,z:bz+oz,hw:isBig?10:8,hd:isBig?10:8,h:h+.3});
+}else{
+  const t=FT[rnd()*4|0].clone();t.needsUpdate=true;t.repeat.set(Math.max(w,d)/8,h/9);
+  const sm=new T.MeshStandardMaterial({map:t,roughness:.85}),m=new T.Mesh(new T.BoxGeometry(w,h,d),[sm,sm,roofM,roofM,sm,sm]);
+  m.position.set(bx+ox,.3+h/2,bz+oz);m.castShadow=m.receiveShadow=true;sc.add(m);bl.push({x:bx+ox,z:bz+oz,hw:w/2,hd:d/2,h:h+.3});
+  if(rnd()<.7){const tk=new T.Mesh(new T.BoxGeometry(3,2.2,3),tankM);tk.position.set(bx+ox+R(-6,6),h+1.4,bz+oz+R(-6,6));tk.castShadow=true;sc.add(tk)}
+}}}
+
+// إشارات المرور على التقاطعات من traffic_light.glb
+if(glbTraffic){
+  for(let ix=-N;ix<=N;ix++){
+    for(let iz=-N;iz<=N;iz++){
+      if((Math.abs(ix+iz))%2===0){
+        const tl=glbTraffic.clone();
+        const f=fitObj(tl, 5.2, 'y');
+        tl.position.set(ix*P+8.2, .05-f.minY, iz*P+8.2);
+        tl.traverse(o=>{if(o.isMesh)o.castShadow=true});
+        sc.add(tl);
       }
-
-      const scale = targetSize / refDim;
-      obj.scale.setScalar(scale);
-
-      const fittedBox = new THREE.Box3().setFromObject(obj);
-      return { scale, minY: fittedBox.min.y };
     }
-
-    try {
-      const container = document.getElementById('canvas-container');
-      const scene = new THREE.Scene();
-      scene.background = new THREE.Color(0x87b7e8);
-      scene.fog = new THREE.FogExp2(0x87b7e8, 0.0016);
-
-      const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.5, 1100);
-      camera.position.set(0, 48, 88);
-
-      const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
-      renderer.setSize(window.innerWidth, window.innerHeight);
-      renderer.outputColorSpace = THREE.SRGBColorSpace;
-      container.appendChild(renderer.domElement);
-
-      const controls = new OrbitControls(camera, renderer.domElement);
-      controls.enableDamping = true;
-      controls.maxPolarAngle = Math.PI * 0.48;
-
-      scene.add(new THREE.HemisphereLight(0xe0f2fe, 0x334155, 1.3));
-      const dirLight = new THREE.DirectionalLight(0xfffbeb, 1.45);
-      dirLight.position.set(80, 140, 60);
-      scene.add(dirLight);
-
-      const CITY_SIZE = 560;
-      const BLOCK_STEP = 56;
-      const ROAD_WIDTH = 16;
-      const CAR_COUNT = 400;
-
-      const ground = new THREE.Mesh(
-        new THREE.PlaneGeometry(CITY_SIZE * 1.5, CITY_SIZE * 1.5),
-        new THREE.MeshLambertMaterial({ color: 0x6b7280 })
-      );
-      ground.rotation.x = -Math.PI / 2;
-      scene.add(ground);
-
-      const asphaltMat = new THREE.MeshLambertMaterial({ color: 0x22262c });
-      const roadLineMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
-      const sidewalkMat = new THREE.MeshLambertMaterial({ color: 0x9ca3af });
-
-      const streetAxis = [];
-      for (let p = -224; p <= 224; p += BLOCK_STEP) {
-        streetAxis.push(p);
-
-        const roadNS = new THREE.Mesh(new THREE.PlaneGeometry(ROAD_WIDTH, CITY_SIZE), asphaltMat);
-        roadNS.rotation.x = -Math.PI / 2;
-        roadNS.position.set(p, 0.04, 0);
-        scene.add(roadNS);
-
-        const roadEW = new THREE.Mesh(new THREE.PlaneGeometry(CITY_SIZE, ROAD_WIDTH), asphaltMat);
-        roadEW.rotation.x = -Math.PI / 2;
-        roadEW.position.set(0, 0.05, p);
-        scene.add(roadEW);
-
-        const curbL = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.22, CITY_SIZE), sidewalkMat);
-        curbL.position.set(p - ROAD_WIDTH / 2 - 0.55, 0.11, 0);
-        scene.add(curbL);
-
-        const curbR = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.22, CITY_SIZE), sidewalkMat);
-        curbR.position.set(p + ROAD_WIDTH / 2 + 0.55, 0.11, 0);
-        scene.add(curbR);
-
-        for (let seg = -240; seg <= 240; seg += 16) {
-          const dashNS = new THREE.Mesh(new THREE.PlaneGeometry(0.35, 7), roadLineMat);
-          dashNS.rotation.x = -Math.PI / 2;
-          dashNS.position.set(p, 0.08, seg);
-          scene.add(dashNS);
-
-          const dashEW = new THREE.Mesh(new THREE.PlaneGeometry(7, 0.35), roadLineMat);
-          dashEW.rotation.x = -Math.PI / 2;
-          dashEW.position.set(seg, 0.08, p);
-          scene.add(dashEW);
-        }
-      }
-
-      // محطة وقود بقياس مضبوط
-      function buildGasStation(x, z) {
-        const group = new THREE.Group();
-        group.position.set(x, 0.15, z);
-
-        const canopy = new THREE.Mesh(
-          new THREE.BoxGeometry(15, 0.75, 9.5),
-          new THREE.MeshLambertMaterial({ color: 0x0284c7 })
-        );
-        canopy.position.y = 5.0;
-        group.add(canopy);
-
-        const sign = new THREE.Mesh(
-          new THREE.BoxGeometry(8.5, 1.5, 0.5),
-          new THREE.MeshBasicMaterial({ color: 0xfacc15 })
-        );
-        sign.position.set(0, 6.1, 4.2);
-        group.add(sign);
-
-        const pumpMat = new THREE.MeshLambertMaterial({ color: 0xe2e8f0 });
-        [-4, 0, 4].forEach((px) => {
-          const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.75, 5.0, 0.75), pumpMat);
-          pillar.position.set(px, 2.5, 0);
-          group.add(pillar);
-
-          const pump = new THREE.Mesh(new THREE.BoxGeometry(1.0, 1.7, 1.0), new THREE.MeshLambertMaterial({ color: 0xef4444 }));
-          pump.position.set(px, 0.85, 2.0);
-          group.add(pump);
-        });
-
-        scene.add(group);
-      }
-      buildGasStation(28, 28);
-
-      // عناصر الفحص: حفر، تشققات، مجاري مكسورة، وحوادث الشارع
-      const hazards = [];
-
-      function addPothole(x, z, radius = 1.4) {
-        const hole = new THREE.Mesh(
-          new THREE.CircleGeometry(radius, 14),
-          new THREE.MeshBasicMaterial({ color: 0x090a0c })
-        );
-        hole.rotation.x = -Math.PI / 2;
-        hole.position.set(x, 0.1, z);
-        scene.add(hole);
-        hazards.push({ id: `p-${x}-${z}`, type: 'حفرة أسفلت', severity: 'متوسطة', pos: new THREE.Vector3(x, 0, z), level: 'warn' });
-      }
-
-      function addCrack(x, z, len = 6.0, angle = 0.35) {
-        const crack = new THREE.Mesh(
-          new THREE.PlaneGeometry(0.32, len),
-          new THREE.MeshBasicMaterial({ color: 0x090a0c })
-        );
-        crack.rotation.x = -Math.PI / 2;
-        crack.rotation.z = angle;
-        crack.position.set(x, 0.095, z);
-        scene.add(crack);
-        hazards.push({ id: `c-${x}-${z}`, type: 'تشقق طولي بالطريق', severity: 'خفيفة/متوسطة', pos: new THREE.Vector3(x, 0, z), level: 'warn' });
-      }
-
-      function addBrokenManhole(x, z) {
-        const group = new THREE.Group();
-        group.position.set(x, 0.11, z);
-
-        const pit = new THREE.Mesh(new THREE.CircleGeometry(1.2, 16), new THREE.MeshBasicMaterial({ color: 0x050507 }));
-        pit.rotation.x = -Math.PI / 2;
-        group.add(pit);
-
-        const spill = new THREE.Mesh(
-          new THREE.CircleGeometry(2.8, 16),
-          new THREE.MeshBasicMaterial({ color: 0x0ea5e9, transparent: true, opacity: 0.5 })
-        );
-        spill.rotation.x = -Math.PI / 2;
-        spill.position.y = -0.01;
-        group.add(spill);
-
-        const lid = new THREE.Mesh(new THREE.CylinderGeometry(1.0, 1.0, 0.16, 14), new THREE.MeshLambertMaterial({ color: 0x475569 }));
-        lid.position.set(1.2, 0.14, 0.8);
-        lid.rotation.z = 0.35;
-        group.add(lid);
-
-        scene.add(group);
-        hazards.push({ id: `m-${x}-${z}`, type: 'منهول مجاري مكسور وتسرب', severity: 'عالية', pos: new THREE.Vector3(x, 0, z), level: 'danger' });
-      }
-
-      function addAccidentScene(x, z, carTemplate, targetCarLen = 3.8) {
-        const group = new THREE.Group();
-        group.position.set(x, 0.12, z);
-
-        const makeAccCar = (colorHex) => {
-          if (!carTemplate) {
-            const m = new THREE.Mesh(new THREE.BoxGeometry(1.9, 1.2, 3.8), new THREE.MeshLambertMaterial({ color: colorHex }));
-            m.position.y = 0.6;
-            return m;
-          }
-          const c = carTemplate.clone();
-          const fitted = fitModelToSize(c, targetCarLen, 'max');
-          c.position.y = -fitted.minY;
-          return c;
-        };
-
-        const c1 = makeAccCar(0xef4444);
-        c1.position.x = -1.2;
-        c1.position.z = -0.7;
-        c1.rotation.y = 0.45;
-        group.add(c1);
-
-        const c2 = makeAccCar(0xf8fafc);
-        c2.position.x = 1.4;
-        c2.position.z = 1.2;
-        c2.rotation.y = -1.1;
-        group.add(c2);
-
-        const coneGeo = new THREE.ConeGeometry(0.32, 0.85, 10);
-        const coneMat = new THREE.MeshBasicMaterial({ color: 0xf97316 });
-        [[-2.8, -2.0], [2.8, 2.4], [-2.2, 2.2]].forEach(([cx, cz]) => {
-          const cone = new THREE.Mesh(coneGeo, coneMat);
-          cone.position.set(cx, 0.42, cz);
-          group.add(cone);
-        });
-
-        scene.add(group);
-        hazards.push({ id: `a-${x}-${z}`, type: 'حادث مروري متوقف', severity: 'حرج', pos: new THREE.Vector3(x, 0, z), level: 'danger' });
-      }
-
-      const loader = new GLTFLoader();
-      function loadGLB(path, timeoutMs = 3500) {
-        return new Promise((resolve) => {
-          let done = false;
-          const timer = setTimeout(() => {
-            if (!done) {
-              done = true;
-              resolve(null);
-            }
-          }, timeoutMs);
-
-          loader.load(
-            path,
-            (gltf) => {
-              if (!done) {
-                done = true;
-                clearTimeout(timer);
-                resolve(gltf.scene);
-              }
-            },
-            undefined,
-            () => {
-              if (!done) {
-                done = true;
-                clearTimeout(timer);
-                resolve(null);
-              }
-            }
-          );
-        });
-      }
-
-      loadStatus.textContent = 'جاري تحميل المجسمات من ./assets/...';
-      const [
-        droneModel,
-        carModel,
-        b1Model,
-        b2Model,
-        bBig1Model,
-        bBig2Model,
-        manModel,
-        womanModel,
-        trafficLightModel
-      ] = await Promise.all([
-        loadGLB('./assets/drone.glb'),
-        loadGLB('./assets/car.glb'),
-        loadGLB('./assets/building1.glb'),
-        loadGLB('./assets/building2.glb'),
-        loadGLB('./assets/building_big1.glb'),
-        loadGLB('./assets/building_big2.glb'),
-        loadGLB('./assets/person_man.glb'),
-        loadGLB('./assets/person_woman.glb'),
-        loadGLB('./assets/traffic_light.glb')
-      ]);
-
-      loadStatus.textContent = 'ضبط قياسات المباني والسيارات والمشاة...';
-
-      // توزيع المباني بقياس مضبوط تماماً داخل البلوكات
-      const buildings = [b1Model, b2Model, bBig1Model, bBig2Model].filter(Boolean);
-      const blockCenters = [];
-      for (let i = 0; i < streetAxis.length - 1; i++) {
-        for (let j = 0; j < streetAxis.length - 1; j++) {
-          blockCenters.push({
-            x: (streetAxis[i] + streetAxis[i + 1]) / 2,
-            z: (streetAxis[j] + streetAxis[j + 1]) / 2
-          });
-        }
-      }
-
-      blockCenters.forEach((b, idx) => {
-        if (Math.abs(b.x - 28) < 20 && Math.abs(b.z - 28) < 20) return;
-        const template = buildings.length > 0 ? buildings[idx % buildings.length] : null;
-        const mesh = template
-          ? template.clone()
-          : new THREE.Mesh(
-              new THREE.BoxGeometry(15, 10 + (idx % 4) * 4, 15),
-              new THREE.MeshLambertMaterial({ color: idx % 2 === 0 ? 0x64748b : 0x475569 })
-            );
-
-        if (template) {
-          const isBig = template === bBig1Model || template === bBig2Model;
-          const targetFootprint = isBig ? 19 : 14.5;
-          const fitted = fitModelToSize(mesh, targetFootprint, 'xz');
-          mesh.position.set(b.x, 0.15 - fitted.minY, b.z);
-        } else {
-          mesh.position.set(b.x, 5, b.z);
-        }
-        mesh.rotation.y = (idx % 4) * (Math.PI / 2);
-        scene.add(mesh);
-      });
-
-      // إشارات المرور بارتفاع مضبوط (~4.5م) على التقاطعات
-      if (trafficLightModel) {
-        streetAxis.slice(1, -1).forEach((x, ix) => {
-          streetAxis.slice(1, -1).forEach((z, iz) => {
-            if ((ix + iz) % 2 === 0) {
-              const tl = trafficLightModel.clone();
-              const fitted = fitModelToSize(tl, 4.5, 'y');
-              tl.position.set(x + ROAD_WIDTH * 0.56, 0.15 - fitted.minY, z + ROAD_WIDTH * 0.56);
-              scene.add(tl);
-            }
-          });
-        });
-      }
-
-      // إضافة الحفر والتشققات والمجاري المكسورة وحوادث الشارع
-      const TARGET_CAR_SIZE = 3.8;
-      addPothole(-112, 3);
-      addPothole(56, -112, 1.6);
-      addPothole(168, 112, 1.3);
-      addCrack(-56, 84, 6.5, 0.35);
-      addCrack(112, -56, 5.0, -0.5);
-      addBrokenManhole(-168, -112);
-      addBrokenManhole(0, 168);
-      addAccidentScene(112, 2, carModel, TARGET_CAR_SIZE);
-      addAccidentScene(-112, -168, carModel, TARGET_CAR_SIZE);
-
-      // 6 أطقم ملابس كاجوال مطابقة للصور (للرجال والنساء)
-      const CASUAL_OUTFITS = [
-        { top: 0xeab308, pants: 0x3f444c, shoe: 0xf1f5f9, hair: 0x4b3621 },
-        { top: 0x556b2f, pants: 0xc2b280, shoe: 0x7c4a2d, hair: 0x5c3a21 },
-        { top: 0x1e3a8a, pants: 0x7f1d1d, shoe: 0x18181b, hair: 0x2b1d14 },
-        { top: 0xdc2626, pants: 0x1e3a5f, shoe: 0x6b3e26, hair: 0x1f1a17 },
-        { top: 0x0d9488, pants: 0xd6c7a1, shoe: 0xf8fafc, hair: 0x4a2e1b },
-        { top: 0xea580c, pants: 0x374151, shoe: 0xe2e8f0, hair: 0x3b2314 }
-      ];
-
-      function applyCasualOutfit(personRoot, outfitIndex) {
-        const outfit = CASUAL_OUTFITS[outfitIndex % CASUAL_OUTFITS.length];
-        let meshIdx = 0;
-
-        personRoot.traverse((child) => {
-          if (!child.isMesh) return;
-          const clonedMat = Array.isArray(child.material)
-            ? child.material.map((m) => (m ? m.clone() : m))
-            : (child.material ? child.material.clone() : child.material);
-          child.material = clonedMat;
-
-          const mats = Array.isArray(child.material) ? child.material : [child.material];
-          mats.forEach((m, idx) => {
-            if (!m || !m.color) return;
-            const partName = `${child.name || ''} ${m.name || ''}`.toLowerCase();
-
-            if (partName.includes('pant') || partName.includes('leg') || partName.includes('trouser')) {
-              m.color.setHex(outfit.pants);
-            } else if (partName.includes('shoe') || partName.includes('boot') || partName.includes('foot')) {
-              m.color.setHex(outfit.shoe);
-            } else if (partName.includes('hair')) {
-              m.color.setHex(outfit.hair);
-            } else if (partName.includes('shirt') || partName.includes('jacket') || partName.includes('hoodie') || partName.includes('top') || partName.includes('body')) {
-              m.color.setHex(outfit.top);
-            } else {
-              const slot = (meshIdx + idx) % 3;
-              if (slot === 0) m.color.setHex(outfit.top);
-              else if (slot === 1) m.color.setHex(outfit.pants);
-              else m.color.setHex(outfit.shoe);
-            }
-          });
-          meshIdx++;
-        });
-      }
-
-      // المشاة على الأرصفة بارتفاع 1.7م
-      const pedestrians = [];
-      for (let p = 0; p < 48; p++) {
-        const axisX = streetAxis[p % streetAxis.length];
-        const baseZ = ((p * 37) % 360) - 180;
-        const useWoman = womanModel && (p % 2 === 1);
-        const template = useWoman ? womanModel : (manModel || womanModel);
-
-        const person = template
-          ? template.clone()
-          : new THREE.Mesh(new THREE.CapsuleGeometry(0.35, 1.1, 4, 8), new THREE.MeshLambertMaterial({ color: 0xf59e0b }));
-
-        if (template) {
-          applyCasualOutfit(person, p);
-          const fitted = fitModelToSize(person, 1.7, 'y');
-          person.position.set(axisX + ROAD_WIDTH * 0.56, 0.2 - fitted.minY, baseZ);
-        } else {
-          person.position.set(axisX + ROAD_WIDTH * 0.56, 1.0, baseZ);
-        }
-        scene.add(person);
-        pedestrians.push({ mesh: person, startZ: baseZ, dir: p % 2 === 0 ? 1 : -1, speed: 1.4 + (p % 3) * 0.4 });
-      }
-
-      // 400 سيارة بقياس مضبوط تماماً (~3.8م) باستخدام InstancedMesh
-      let carGeo = new THREE.BoxGeometry(1.9, 1.2, 3.8);
-      let carMat = new THREE.MeshLambertMaterial({ color: 0x38bdf8 });
-      let carScale = 1;
-      let carYOffset = 0.65;
-
-      if (carModel) {
-        const fullBox = new THREE.Box3().setFromObject(carModel);
-        const fullSize = new THREE.Vector3();
-        fullBox.getSize(fullSize);
-        const maxCarDim = Math.max(fullSize.x, fullSize.y, fullSize.z, 0.001);
-
-        carScale = TARGET_CAR_SIZE / maxCarDim;
-        carYOffset = 0.16 - fullBox.min.y * carScale;
-
-        let foundMesh = null;
-        carModel.traverse((child) => {
-          if (child.isMesh && !foundMesh) foundMesh = child;
-        });
-        if (foundMesh) {
-          carGeo = foundMesh.geometry;
-          carMat = Array.isArray(foundMesh.material) ? foundMesh.material[0] : foundMesh.material;
-        }
-      }
-
-      const carInstanced = new THREE.InstancedMesh(carGeo, carMat, CAR_COUNT);
-      scene.add(carInstanced);
-
-      const cars = [];
-      const dummy = new THREE.Object3D();
-      for (let i = 0; i < CAR_COUNT; i++) {
-        const horizontal = i % 2 === 0;
-        const laneLine = streetAxis[i % streetAxis.length];
-        const laneOffset = ((i % 4) - 1.5) * 3.0;
-        const posAlong = ((i * 31.3) % CITY_SIZE) - CITY_SIZE / 2;
-        const speed = 11 + (i % 7) * 2.2;
-        const dir = (Math.floor(i / streetAxis.length) % 2 === 0) ? 1 : -1;
-
-        cars.push({ horizontal, lane: laneLine + laneOffset, pos: posAlong, speed, dir });
-      }
-
-      // الدرون بقياس مضبوط (~2.5م) فوق الشارع
-      const drone = droneModel
-        ? droneModel.clone()
-        : new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.5, 2.2), new THREE.MeshLambertMaterial({ color: 0xf97316 }));
-      if (droneModel) {
-        fitModelToSize(drone, 2.5, 'max');
-      }
-      drone.position.set(0, 26, 35);
-      scene.add(drone);
-
-      // مهام طيران تلقائي (عمليتان متسلسلتان)
-      const autoWaypoints = [
-        { label: 'مهمة 1: فحص حفرة وتشققات الطريق', x: -112, y: 15, z: 3, holdTime: 2.0 },
-        { label: 'مهمة 1: تفقد منهول المجاري المكسور', x: -168, y: 14, z: -112, holdTime: 2.0 },
-        { label: 'مهمة 2: معاينة حادث مروري متوقف', x: 112, y: 14, z: 2, holdTime: 2.5 },
-        { label: 'مهمة 2: تفقد الحادث الثاني والعودة', x: 0, y: 26, z: 35, holdTime: 1.5 }
-      ];
-
-      let wpIndex = 0;
-      let holdTimer = 0;
-      let autoScan = false;
-      let followDrone = true;
-      const loggedHazards = new Set();
-
-      const missionStatusEl = document.getElementById('mission-status');
-      const moveState = { forward: false, back: false, left: false, right: false, up: false, down: false };
-
-      document.querySelectorAll('[data-move]').forEach((btn) => {
-        const k = btn.dataset.move;
-        const setTrue = (e) => { e.preventDefault(); moveState[k] = true; };
-        const setFalse = (e) => { e.preventDefault(); moveState[k] = false; };
-        btn.addEventListener('pointerdown', setTrue);
-        btn.addEventListener('pointerup', setFalse);
-        btn.addEventListener('pointerleave', setFalse);
-        btn.addEventListener('pointercancel', setFalse);
-      });
-
-      const bindHold = (id, key) => {
-        const el = document.getElementById(id);
-        el.addEventListener('pointerdown', (e) => { e.preventDefault(); moveState[key] = true; });
-        el.addEventListener('pointerup', (e) => { e.preventDefault(); moveState[key] = false; });
-        el.addEventListener('pointerleave', (e) => { e.preventDefault(); moveState[key] = false; });
-      };
-      bindHold('btn-up', 'up');
-      bindHold('btn-down', 'down');
-
-      document.getElementById('btn-cam').addEventListener('click', () => {
-        followDrone = !followDrone;
-      });
-
-      document.getElementById('btn-auto').addEventListener('click', (e) => {
-        autoScan = !autoScan;
-        wpIndex = 0;
-        holdTimer = 0;
-        e.target.style.background = autoScan ? '#16a34a' : 'rgba(15, 23, 42, 0.88)';
-        missionStatusEl.textContent = autoScan ? `الوضع تلقائي: ${autoWaypoints[0].label}` : 'الوضع: يدوي';
-      });
-
-      window.addEventListener('keydown', (e) => {
-        if (e.key === 'w' || e.key === 'ArrowUp') moveState.forward = true;
-        if (e.key === 's' || e.key === 'ArrowDown') moveState.back = true;
-        if (e.key === 'a' || e.key === 'ArrowLeft') moveState.left = true;
-        if (e.key === 'd' || e.key === 'ArrowRight') moveState.right = true;
-      });
-      window.addEventListener('keyup', (e) => {
-        if (e.key === 'w' || e.key === 'ArrowUp') moveState.forward = false;
-        if (e.key === 's' || e.key === 'ArrowDown') moveState.back = false;
-        if (e.key === 'a' || e.key === 'ArrowLeft') moveState.left = false;
-        if (e.key === 'd' || e.key === 'ArrowRight') moveState.right = false;
-      });
-
-      window.addEventListener('resize', () => {
-        camera.aspect = window.innerWidth / window.innerHeight;
-        camera.updateProjectionMatrix();
-        renderer.setSize(window.innerWidth, window.innerHeight);
-      });
-
-      clearTimeout(safetyTimer);
-      hideLoading();
-
-      const altEl = document.getElementById('alt-val');
-      const spdEl = document.getElementById('spd-val');
-      const fpsEl = document.getElementById('fps');
-      const detListEl = document.getElementById('detection-list');
-
-      let lastTime = performance.now();
-      let frameCounter = 0;
-      let fpsAccum = 0;
-      let scanTimer = 0;
-
-      function renderDetectionsBox() {
-        const nearby = hazards
-          .map((h) => ({ ...h, dist: Math.hypot(h.pos.x - drone.position.x, h.pos.z - drone.position.z) }))
-          .filter((h) => h.dist < 75 || loggedHazards.has(h.id))
-          .sort((a, b) => a.dist - b.dist)
-          .slice(0, 5);
-
-        if (nearby.length === 0) {
-          detListEl.innerHTML = '<div class="alert-item">لا توجد أضرار ضمن 75م — فعّل الطيران التلقائي أو حرّك الدرون.</div>';
-        } else {
-          detListEl.innerHTML = nearby
-            .map((item) => {
-              const mark = loggedHazards.has(item.id) ? ' • [تم التوثيق]' : '';
-              return `
-                <div class="alert-item ${item.level}">
-                  <strong>${item.type}</strong> (${item.severity})${mark}<br/>
-                  المسافة: ${item.dist.toFixed(1)}م | (${item.pos.x.toFixed(0)}, ${item.pos.z.toFixed(0)})
-                </div>`;
-            })
-            .join('');
-        }
-      }
-
-      function animate(now) {
-        requestAnimationFrame(animate);
-        const dt = Math.min((now - lastTime) / 1000, 0.05);
-        lastTime = now;
-
-        frameCounter++;
-        fpsAccum += dt;
-        if (fpsAccum >= 0.6) {
-          fpsEl.textContent = Math.round(frameCounter / fpsAccum);
-          frameCounter = 0;
-          fpsAccum = 0;
-        }
-
-        let vx = 0, vz = 0, vy = 0;
-        const flySpeed = 26;
-
-        if (autoScan) {
-          const wp = autoWaypoints[wpIndex];
-          const dx = wp.x - drone.position.x;
-          const dy = wp.y - drone.position.y;
-          const dz = wp.z - drone.position.z;
-          const dist3D = Math.hypot(dx, dy, dz);
-
-          if (dist3D > 2.2) {
-            const stepSpeed = 28;
-            vx = (dx / dist3D) * stepSpeed;
-            vy = (dy / dist3D) * stepSpeed;
-            vz = (dz / dist3D) * stepSpeed;
-          } else {
-            holdTimer += dt;
-            missionStatusEl.textContent = `جاري الفحص... (${wp.label})`;
-            hazards.forEach((h) => {
-              if (Math.hypot(h.pos.x - drone.position.x, h.pos.z - drone.position.z) < 28) {
-                loggedHazards.add(h.id);
-              }
-            });
-            if (holdTimer >= wp.holdTime) {
-              holdTimer = 0;
-              wpIndex++;
-              if (wpIndex >= autoWaypoints.length) {
-                autoScan = false;
-                wpIndex = 0;
-                document.getElementById('btn-auto').style.background = 'rgba(15, 23, 42, 0.88)';
-                missionStatusEl.textContent = 'الوضع: اكتملت العمليتان تلقائياً';
-              } else {
-                missionStatusEl.textContent = `الوضع تلقائي: ${autoWaypoints[wpIndex].label}`;
-              }
-            }
-          }
-        } else {
-          if (moveState.forward) vz -= flySpeed;
-          if (moveState.back) vz += flySpeed;
-          if (moveState.left) vx -= flySpeed;
-          if (moveState.right) vx += flySpeed;
-          if (moveState.up) vy += 14;
-          if (moveState.down) vy -= 14;
-        }
-
-        drone.position.x = THREE.MathUtils.clamp(drone.position.x + vx * dt, -250, 250);
-        drone.position.z = THREE.MathUtils.clamp(drone.position.z + vz * dt, -250, 250);
-        drone.position.y = THREE.MathUtils.clamp(drone.position.y + vy * dt, 5, 90);
-
-        const speedNow = Math.hypot(vx, vz);
-        if (speedNow > 0.4) drone.rotation.y = Math.atan2(vx, vz);
-
-        altEl.textContent = drone.position.y.toFixed(1);
-        spdEl.textContent = speedNow.toFixed(1);
-
-        if (followDrone) {
-          const desiredCam = new THREE.Vector3(drone.position.x, drone.position.y + 18, drone.position.z + 34);
-          camera.position.lerp(desiredCam, 0.08);
-          controls.target.lerp(drone.position, 0.12);
-        }
-        controls.update();
-
-        const halfCity = CITY_SIZE / 2;
-        for (let i = 0; i < CAR_COUNT; i++) {
-          const c = cars[i];
-          c.pos += c.dir * c.speed * dt;
-          if (c.pos > halfCity) c.pos = -halfCity;
-          if (c.pos < -halfCity) c.pos = halfCity;
-
-          if (c.horizontal) {
-            dummy.position.set(c.pos, carYOffset, c.lane);
-            dummy.rotation.set(0, c.dir > 0 ? Math.PI / 2 : -Math.PI / 2, 0);
-          } else {
-            dummy.position.set(c.lane, carYOffset, c.pos);
-            dummy.rotation.set(0, c.dir > 0 ? 0 : Math.PI, 0);
-          }
-          dummy.scale.setScalar(carScale);
-          dummy.updateMatrix();
-          carInstanced.setMatrixAt(i, dummy.matrix);
-        }
-        carInstanced.instanceMatrix.needsUpdate = true;
-
-        for (let p = 0; p < pedestrians.length; p++) {
-          const ped = pedestrians[p];
-          ped.mesh.position.z += ped.dir * ped.speed * dt;
-          if (Math.abs(ped.mesh.position.z - ped.startZ) > 16) ped.dir *= -1;
-          ped.mesh.rotation.y = ped.dir > 0 ? 0 : Math.PI;
-        }
-
-        scanTimer += dt;
-        if (scanTimer >= 0.4) {
-          scanTimer = 0;
-          renderDetectionsBox();
-        }
-
-        renderer.render(scene, camera);
-      }
-
-      requestAnimationFrame(animate);
-    } catch (err) {
-      clearTimeout(safetyTimer);
-      hideLoading();
-      console.error(err);
+  }
+}
+
+// palms
+const PN=260,trunk=new T.InstancedMesh(new T.CylinderGeometry(.25,.4,7,6).translate(0,3.5,0),new T.MeshStandardMaterial({color:0x6b5a3e,roughness:1}),PN),
+crown=new T.InstancedMesh(new T.IcosahedronGeometry(2.6,1).scale(1,.35,1).translate(0,7.3,0),new T.MeshStandardMaterial({color:0x4d6b34,roughness:.9,flatShading:true}),PN),D=new T.Object3D();
+for(let i=0;i<PN;i++){const a=rnd()<.5,c=((rnd()*9|0)-N)*P,p=R(-EXT+10,EXT-10),o=rnd()<.5?8.5:-8.5;D.position.set(a?p:c+o,.3,a?c+o:p);D.rotation.y=rnd()*6;D.scale.setScalar(R(.8,1.3));D.updateMatrix();trunk.setMatrixAt(i,D.matrix);crown.setMatrixAt(i,D.matrix)}
+trunk.castShadow=crown.castShadow=true;sc.add(trunk,crown);
+
+// المشاة على الأرصفة مع 6 أطقم ملابس كاجوال مطابقة للصور
+const CASUAL_OUTFITS=[
+  {top:0xeab308,pants:0x3f444c,shoe:0xf1f5f9},
+  {top:0x556b2f,pants:0xc2b280,shoe:0x7c4a2d},
+  {top:0x1e3a8a,pants:0x7f1d1d,shoe:0x18181b},
+  {top:0xdc2626,pants:0x1e3a5f,shoe:0x6b3e26},
+  {top:0x0d9488,pants:0xd6c7a1,shoe:0xf8fafc},
+  {top:0xea580c,pants:0x374151,shoe:0xe2e8f0}
+];
+function applyOutfit(root, idx){
+  const o=CASUAL_OUTFITS[idx%CASUAL_OUTFITS.length];
+  let mIdx=0;
+  root.traverse(ch=>{
+    if(!ch.isMesh)return;
+    ch.castShadow=true;
+    ch.material=Array.isArray(ch.material)?ch.material.map(m=>m?m.clone():m):(ch.material?ch.material.clone():ch.material);
+    const arr=Array.isArray(ch.material)?ch.material:[ch.material];
+    arr.forEach((m,k)=>{
+      if(!m||!m.color)return;
+      const n=`${ch.name||""} ${m.name||""}`.toLowerCase();
+      if(n.includes("pant")||n.includes("leg"))m.color.setHex(o.pants);
+      else if(n.includes("shoe")||n.includes("foot"))m.color.setHex(o.shoe);
+      else if(n.includes("shirt")||n.includes("jacket")||n.includes("top")||n.includes("body"))m.color.setHex(o.top);
+      else m.color.setHex(((mIdx+k)%3===0)?o.top:((mIdx+k)%3===1)?o.pants:o.shoe);
+    });
+    mIdx++;
+  });
+}
+const pTpl=[glbMan,glbWoman].filter(Boolean),walkers=[];
+if(pTpl.length>0){
+  for(let i=0;i<44;i++){
+    const tpl=pTpl[i%pTpl.length];
+    const pm=tpl.clone();
+    applyOutfit(pm,i);
+    const f=fitObj(pm,1.75,'y');
+    const c=((i*3)%9-N)*P, side=(i%2?1:-1)*8.2, z0=R(-EXT+30,EXT-30);
+    pm.position.set(c+side,.05-f.minY,z0);
+    sc.add(pm);
+    walkers.push({m:pm,z0,dir:i%2?1:-1,spd:R(1.3,2.3)});
+  }
+}
+
+// river + bridge
+const wt=cv(256,256,(g,w,h)=>{g.fillStyle="#46686a";g.fillRect(0,0,w,h);for(let i=0;i<400;i++){g.strokeStyle=`rgba(${180+rnd()*70|0},${210+rnd()*40|0},230,.12)`;g.beginPath();const x=rnd()*w,y=rnd()*h;g.moveTo(x,y);g.lineTo(x+R(6,28),y+R(-2,2));g.stroke()}},[40,12]);
+const river=new T.Mesh(new T.PlaneGeometry(3000,110).rotateX(-Math.PI/2),new T.MeshStandardMaterial({map:wt,roughness:.12,metalness:.25}));river.position.set(0,-.4,395);river.receiveShadow=true;sc.add(river);
+const deck=new T.Mesh(new T.BoxGeometry(16,1.2,190),new T.MeshStandardMaterial({color:0x4a4b4d,roughness:.9}));deck.position.set(0,2,340);deck.receiveShadow=deck.castShadow=true;sc.add(deck);
+for(let z=350;z<=440;z+=18){const pl=new T.Mesh(new T.BoxGeometry(5,8,4),roofM);pl.position.set(0,-1,z);pl.castShadow=true;sc.add(pl)}
+for(const sx of[-8,8]){const r=new T.Mesh(new T.BoxGeometry(.4,1.4,190),roofM);r.position.set(sx,3.2,340);sc.add(r)}
+
+// cars (400 سيارة: نستخدم car.glb إذا توفر مع نفس الحركة والألوان)
+const NC=400,PAL=[0xf2f2ef,0xf2f2ef,0xc9ccd0,0x2a2d31,0xe9a03a,0x7b8794,0x8b1f1f,0x23406b].map(c=>new T.Color(c)),cars=[];
+let cb,cc,useGlbCarInst=false,glbCarScale=1,glbCarY=0.1;
+if(glbCar){
+  let meshPart=null;
+  glbCar.traverse(o=>{if(o.isMesh&&!meshPart)meshPart=o});
+  if(meshPart){
+    useGlbCarInst=true;
+    const f=fitObj(glbCar.clone(),4.2,'max');
+    glbCarScale=f.scale;
+    glbCarY=.08-f.minY;
+    cb=new T.InstancedMesh(meshPart.geometry,meshPart.material.clone(),NC);
+    cb.castShadow=true;sc.add(cb);
+    for(let i=0;i<NC;i++){
+      const a=i%2,d=rnd()<.5?1:-1;
+      cars.push({a,c:((rnd()*9|0)-N)*P,o:d*(a?1:-1)*3.5,d,p:R(-EXT,EXT),v:R(6,13)});
+      cb.setColorAt(i,PAL[rnd()*8|0]);
     }
-  </script>
+    if(cb.instanceColor)cb.instanceColor.needsUpdate=true;
+  }
+}
+if(!useGlbCarInst){
+  cb=new T.InstancedMesh(new T.BoxGeometry(2,.75,4.4),new T.MeshStandardMaterial({color:0xffffff,roughness:.35,metalness:.6}),NC);
+  cc=new T.InstancedMesh(new T.BoxGeometry(1.7,.65,2.3),new T.MeshStandardMaterial({color:0x1b2329,roughness:.15,metalness:.7}),NC);
+  cb.castShadow=cc.castShadow=true;sc.add(cb,cc);
+  for(let i=0;i<NC;i++){const a=i%2,d=rnd()<.5?1:-1;cars.push({a,c:((rnd()*9|0)-N)*P,o:d*(a?1:-1)*3.5,d,p:R(-EXT,EXT),v:R(6,13)});cb.setColorAt(i,PAL[rnd()*8|0])}
+}
+function stepCars(dt){
+  for(let i=0;i<NC;i++){
+    const c=cars[i];c.p+=c.d*c.v*dt;if(c.p>EXT)c.p=-EXT;if(c.p<-EXT)c.p=EXT;
+    const x=c.a?c.c+c.o:c.p,z=c.a?c.p:c.c+c.o;
+    const rotY=c.a?(c.d>0?0:Math.PI):(c.d>0?Math.PI/2:-Math.PI/2);
+    if(useGlbCarInst){
+      D.position.set(x,glbCarY,z);D.rotation.set(0,rotY,0);D.scale.setScalar(glbCarScale);D.updateMatrix();
+      cb.setMatrixAt(i,D.matrix);
+    }else{
+      D.position.set(x,.65,z);D.rotation.set(0,rotY,0);D.scale.setScalar(1);D.updateMatrix();
+      cb.setMatrixAt(i,D.matrix);D.position.y=1.3;D.updateMatrix();cc.setMatrixAt(i,D.matrix);
+    }
+  }
+  cb.instanceMatrix.needsUpdate=true;
+  if(cc)cc.instanceMatrix.needsUpdate=true;
+}
+
+// damage items
+const TY={pot:{n:"حفرة",c:0xffb020},crk:{n:"تشقق",c:0xf2f2f2},man:{n:"غطاء مجرى",c:0x35c0ff},acc:{n:"حادث",c:0xff3b3b}},items=[],flash=[];
+const dk=new T.MeshStandardMaterial({color:0x151515,roughness:1,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
+function spot(){const a=rnd()<.5,c=((rnd()*9|0)-N)*P,p=R(-EXT+40,EXT-40),o=R(-5,5);return a?[p,c+o]:[c+o,p]}
+function mk(t,n){for(let i=0;i<n;i++){const[x,z]=spot();let m;
+if(t=="pot"){m=new T.Mesh(new T.CircleGeometry(R(.5,1),14).rotateX(-Math.PI/2),dk);m.scale.x=R(.8,1.4)}
+else if(t=="crk"){m=new T.Mesh(new T.BoxGeometry(.12,.02,R(4,9)),dk);m.rotation.y=R(0,3)}
+else if(t=="man"){m=new T.Mesh(new T.CylinderGeometry(.55,.55,.08,16),new T.MeshStandardMaterial({color:0x2a2a2a,roughness:.5,metalness:.7}))}
+else{m=new T.Group();for(const q of[0,1]){
+  if(glbCar){
+    const gc=glbCar.clone();const f=fitObj(gc,4.2,'max');
+    gc.position.set(q*1.8-.9,.05-f.minY,q*.8);gc.rotation.y=q?.7:-.2;
+    gc.traverse(o=>{if(o.isMesh)o.castShadow=true});m.add(gc);
+  }else{
+    const b=new T.Mesh(new T.BoxGeometry(2,.8,4.3),new T.MeshStandardMaterial({color:q?0xf0f0f0:0x7a1a1a,roughness:.4,metalness:.5}));
+    b.position.set(q*1.8-.9,.6,q*.8);b.rotation.y=q?.7:-.2;b.castShadow=true;m.add(b);
+  }
+}
+const l=new T.Mesh(new T.SphereGeometry(.35,8,6),new T.MeshBasicMaterial({color:0xff2020}));l.position.set(0,1.6,0);m.add(l);flash.push(l)}
+m.position.set(x,t=="man"?.06:.07,z);if(t=="acc")m.position.y=0;m.receiveShadow=true;sc.add(m);
+const mk=new T.Group(),col=TY[t].c;mk.add(new T.Mesh(new T.RingGeometry(3,3.5,32).rotateX(-Math.PI/2),new T.MeshBasicMaterial({color:col,transparent:true,opacity:.9,fog:false})));
+const bm=new T.Mesh(new T.CylinderGeometry(.12,.12,14,6).translate(0,7,0),new T.MeshBasicMaterial({color:col,transparent:true,opacity:.45,fog:false}));mk.add(bm);mk.position.set(x,.2,z);mk.visible=false;sc.add(mk);
+items.push({t,x,z,mk,seen:false})}}
+mk("pot",26);mk("crk",22);mk("man",20);mk("acc",8);
+const cnt=document.getElementById("cnt"),tot={};items.forEach(i=>tot[i.t]=(tot[i.t]||0)+1);const got={pot:0,crk:0,man:0,acc:0};
+function ui(){cnt.innerHTML=Object.keys(TY).map(k=>`<span><i style="background:#${TY[k].c.toString(16).padStart(6,0)}"></i>${TY[k].n} ${got[k]}/${tot[k]}</span>`).join("")}ui();
+const logEl=document.getElementById("log");
+
+// drone (نستخدم drone.glb إذا توفر مع الحفاظ على حركة المراوح والدوران)
+const dr=new T.Group();dr.rotation.order="YXZ";const rots=[];
+if(glbDrone){
+  const dm=glbDrone.clone();
+  fitObj(dm,2.6,'max');
+  dm.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;if((o.name||"").toLowerCase().includes("prop")||(o.name||"").toLowerCase().includes("rot"))rots.push(o)}});
+  dr.add(dm);
+}
+if(!glbDrone){
+  const dm=new T.MeshStandardMaterial({color:0x22262b,roughness:.4,metalness:.5});
+  const bd=new T.Mesh(new T.BoxGeometry(1.1,.35,1.6),dm);dr.add(bd);
+  for(const[x,z]of[[1,1],[-1,1],[1,-1],[-1,-1]]){const a=new T.Mesh(new T.BoxGeometry(.12,.1,1.5),dm);a.position.set(x*.7,0,z*.7);a.rotation.y=x*z*Math.PI/4;dr.add(a);
+  const r=new T.Mesh(new T.CircleGeometry(.75,20).rotateX(-Math.PI/2),new T.MeshBasicMaterial({color:0xcccccc,transparent:true,opacity:.28,side:T.DoubleSide}));r.position.set(x*1.1,.2,z*1.1);dr.add(r);rots.push(r);
+  const led=new T.Mesh(new T.SphereGeometry(.07),new T.MeshBasicMaterial({color:z>0?0x44ff66:0xff3333}));led.position.set(x*1.1,.05,z*1.1);dr.add(led)}
+  const gm=new T.Mesh(new T.SphereGeometry(.28,12,8),new T.MeshStandardMaterial({color:0x111,roughness:.2,metalness:.8}));gm.position.set(0,-.3,.7);dr.add(gm);
+  dr.traverse(o=>{if(o.isMesh)o.castShadow=true});dr.scale.setScalar(1.6);
+}
+sc.add(dr);
+
+const S={x:0,y:30,z:-60,vx:0,vz:0,vy:0,yaw:0,auto:0,wp:0,fpv:false},I={};
+const KM={KeyW:"f",ArrowUp:"f",KeyS:"b",ArrowDown:"b",KeyA:"l",ArrowLeft:"l",KeyD:"r",ArrowRight:"r",KeyQ:"yl",KeyE:"yr",Space:"u",ShiftLeft:"d",KeyF:"d"};
+addEventListener("keydown",e=>{if(e.code=="KeyC")return camT();if(e.code=="KeyT")return autoT();const k=KM[e.code];if(k){I[k]=1;S.auto=0;e.preventDefault()}});
+addEventListener("keyup",e=>{const k=KM[e.code];if(k)I[k]=0});
+document.querySelectorAll("[data-k]").forEach(b=>{const k=b.dataset.k;b.addEventListener("pointerdown",e=>{I[k]=1;S.auto=0;b.classList.add("on")});for(const ev of["pointerup","pointercancel","pointerleave"])b.addEventListener(ev,()=>{I[k]=0;b.classList.remove("on")})});
+function camT(){S.fpv=!S.fpv}function autoT(){S.auto=(S.auto+1)%3;S.wp=0}
+document.getElementById("bc").onclick=camT;document.getElementById("ba").onclick=autoT;
+function route(m){const w=[];if(m==1){for(const r of[250,120])w.push([-r,45,-r],[r,45,-r],[r,45,r],[-r,45,r],[-r,45,-r])}else{for(let k=-N;k<=N;k++){const a=k%2?1:-1;w.push([-290*a,28,k*P],[290*a,28,k*P])}}return w}
+const RT=[null,route(1),route(2)],MN=["يدوي","تلقائي: مهمة 1 (محيط)","تلقائي: مهمة 2 (مسح الشوارع)"];
+const rd=document.getElementById("rd"),rg=rd.getContext("2d");
+function radar(t){const s=280,c=s/2,sc_=c/120;rg.clearRect(0,0,s,s);rg.strokeStyle="rgba(63,208,192,.35)";rg.lineWidth=2;for(const r of[.33,.66,1]){rg.beginPath();rg.arc(c,c,c*r-2,0,7);rg.stroke()}
+const a=t*1.6;rg.strokeStyle="rgba(63,208,192,.8)";rg.beginPath();rg.moveTo(c,c);rg.lineTo(c+Math.cos(a)*c,c+Math.sin(a)*c);rg.stroke();
+const sy=Math.sin(S.yaw),cy=Math.cos(S.yaw);for(const i of items){if(!i.seen)continue;const dx=i.x-S.x,dz=i.z-S.z,rx=-(dx*cy-dz*sy),rz=dx*sy+dz*cy;if(Math.hypot(rx,rz)>120)continue;rg.fillStyle="#"+TY[i.t].c.toString(16).padStart(6,0);rg.beginPath();rg.arc(c+rx*sc_,c-rz*sc_,7,0,7);rg.fill()}
+rg.fillStyle="#fff";rg.beginPath();rg.moveTo(c,c-12);rg.lineTo(c+8,c+8);rg.lineTo(c-8,c+8);rg.fill()}
+
+let last=performance.now(),fc=0,ft=0;const E=document.getElementById.bind(document);
+function ang(a){while(a>Math.PI)a-=2*Math.PI;while(a<-Math.PI)a+=2*Math.PI;return a}
+function loop(now){requestAnimationFrame(loop);const dt=Math.min((now-last)/1e3,.05);last=now;const t=now/1e3;
+let tx=0,tz=0,ty=0;const sy=Math.sin(S.yaw),cy=Math.cos(S.yaw);
+if(S.auto){const w=RT[S.auto],p=w[S.wp%w.length],dx=p[0]-S.x,dz=p[2]-S.z,dd=Math.hypot(dx,dz);if(dd<10)S.wp++;
+tx=dx/dd*17;tz=dz/dd*17;ty=(p[1]-S.y)*.8;S.yaw+=ang(Math.atan2(dx,dz)-S.yaw)*Math.min(1,dt*1.5)}
+else{const f=(I.f||0)-(I.b||0),s=(I.r||0)-(I.l||0),V=(I.d&&0)||16;tx=(f*sy-s*cy)*V;tz=(f*cy+s*sy)*V;ty=((I.u||0)-(I.d||0))*9;S.yaw+=((I.yl||0)-(I.yr||0))*1.4*dt}
+const k=Math.min(1,dt*2.2);S.vx+=(tx-S.vx)*k;S.vz+=(tz-S.vz)*k;S.vy+=(ty-S.vy)*k;S.x+=S.vx*dt;S.z+=S.vz*dt;S.y=Math.min(160,Math.max(4,S.y+S.vy*dt));
+for(const b of bl){if(Math.abs(S.x-b.x)<b.hw+1.5&&Math.abs(S.z-b.z)<b.hd+1.5&&S.y<b.h+1.5){const ox=b.hw+1.5-Math.abs(S.x-b.x),oz=b.hd+1.5-Math.abs(S.z-b.z),oy=b.h+1.5-S.y;if(oy<ox&&oy<oz){S.y=b.h+1.5;S.vy=0}else if(ox<oz){S.x+=Math.sign(S.x-b.x)*ox;S.vx=0}else{S.z+=Math.sign(S.z-b.z)*oz;S.vz=0}}}
+S.x=Math.max(-340,Math.min(340,S.x));S.z=Math.max(-340,Math.min(480,S.z));
+dr.position.set(S.x,S.y,S.z);dr.rotation.y=S.yaw;dr.rotation.x=(S.vx*sy+S.vz*cy)*.025;dr.rotation.z=(-S.vx*cy+S.vz*sy)*.025+Math.sin(t*2)*.01;rots.forEach((r,i)=>r.rotation.y=t*60*(i%2?1:-1));
+for(const w of walkers){w.m.position.z+=w.dir*w.spd*dt;if(Math.abs(w.m.position.z-w.z0)>18)w.dir*=-1;w.m.rotation.y=w.dir>0?0:Math.PI}
+const fx=sy,fz=cy;if(S.fpv){cam.position.set(S.x+fx*1.4,S.y-.2,S.z+fz*1.4);cam.lookAt(S.x+fx*30,S.y-6,S.z+fz*30);cam.fov+=(78-cam.fov)*.1}
+else{const q=new T.Vector3(S.x-fx*15,S.y+6.5,S.z-fz*15);cam.position.lerp(q,Math.min(1,dt*4));cam.lookAt(S.x,S.y,S.z);cam.fov+=(62-cam.fov)*.1}cam.updateProjectionMatrix();
+sun.target.position.set(S.x,0,S.z);sun.position.set(S.x+SUN.x*350,SUN.y*350,S.z+SUN.z*350);
+stepCars(dt);const fl=Math.sin(t*14)>0;flash.forEach(l=>l.material.color.set(fl?0xff2020:0x2060ff));wt.offset.x=t*.01;
+for(const i of items){if(i.seen)continue;if(Math.hypot(i.x-S.x,i.z-S.z)<45&&S.y<95){i.seen=true;i.mk.visible=true;got[i.t]++;ui();const li=document.createElement("li");li.textContent=`رُصد: ${TY[i.t].n} (${i.x|0}, ${i.z|0})`;logEl.prepend(li);while(logEl.children.length>4)logEl.lastChild.remove()}}
+radar(t);ren.render(sc,cam);
+fc++;ft+=dt;if(ft>.5){E("fps").textContent=Math.round(fc/ft);fc=ft=0;E("alt").textContent=S.y.toFixed(1);E("spd").textContent=Math.hypot(S.vx,S.vz).toFixed(1);E("mode").textContent=MN[S.auto]}}
+requestAnimationFrame(t=>{last=t;loop(t)});
+setTimeout(()=>{const L=E("L");L.style.opacity=0;setTimeout(()=>L.remove(),700)},600);
+</script>
 </body>
 </html>
+ 
